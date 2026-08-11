@@ -1,0 +1,33 @@
+[general]
+name=Géoplateforme - Validation
+about=Téléverse, lance, suit et récupère les résultats des validations de l'API Validation de la Géoplateforme, directement depuis QGIS. Les référentiels (schémas de validation) proposés proviennent du catalogue schema.data.gouv.fr.
+description=Interface QGIS pour l'API Validation de la Géoplateforme (https://data.geopf.fr/validation/api) : téléversement de couches ou de fichiers, suivi des validations, téléchargement des résultats et des logs, catalogue de référentiels. Attention : tous les schémas de schema.data.gouv.fr ne sont pas compatibles avec l'API Validation.
+category=Web
+hasProcessingProvider=True
+tags=Géoplateforme,geoplateforme,IGN,validation,qualité des données,schéma,référentiel,PCRS
+
+icon=resources/icon.png
+
+author=Xavier Thauvin
+email=geoplateforme@ign.fr
+
+deprecated=False
+experimental=False
+qgisMinimumVersion=3.34
+qgisMaximumVersion=3.99
+supportsQt6=True
+
+version=1.0.0
+changelog=Version 1.0.0 :
+    - Réécriture complète du plugin, architecture en couches (core / network / processing_provider / gui).
+    - Un seul client API (fin des cinq copies quasi identiques du code HTTP).
+    - Exécution asynchrone via QgsTask : l'interface ne se fige plus pendant un envoi.
+    - Enregistrement explicite des algorithmes Processing (fin du scan dynamique qui avalait les erreurs silencieusement).
+    - Séparation stricte entre téléchargement des résultats (SUCCESS uniquement) et des logs (tout statut).
+    - Suite de tests unitaires (construction des URLs, catalogue de référentiels, modèles de données).
+
+# homepage=
+# tracker=
+# repository=
+
+server=False

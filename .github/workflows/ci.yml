@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dev dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Syntax-check every module (py_compile)
+        # PyQGIS n'est pas installable via pip : on ne peut pas exécuter les
+        # modules qui importent `qgis`, mais on peut au moins vérifier que
+        # chaque fichier est syntaxiquement valide.
+        run: python -m compileall -q gpf_validation
+
+      - name: Run unit tests (logique pure, sans QGIS)
+        run: pytest -q
