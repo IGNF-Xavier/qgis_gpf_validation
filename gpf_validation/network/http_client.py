@@ -62,7 +62,7 @@ class NetworkClient:
 
     @staticmethod
     def _to_response(reply: QNetworkReply) -> HttpResponse:
-        status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+        status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
         body = bytes(reply.readAll().data())
         headers = {}
         try:
@@ -92,7 +92,7 @@ class NetworkClient:
 
     def request_json(self, method: str, url: str, payload: dict) -> HttpResponse:
         request = QNetworkRequest(QUrl(url))
-        request.setHeader(QNetworkRequest.ContentTypeHeader, "application/json")
+        request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
         self._inject_auth(request)
 
         import json
@@ -124,33 +124,33 @@ class NetworkClient:
         chargement intégral en mémoire), avec suivi de progression et
         annulation coopérative optionnels.
         """
-        multipart = QHttpMultiPart(QHttpMultiPart.FormDataType)
+        multipart = QHttpMultiPart(QHttpMultiPart.ContentType.FormDataType)
 
         for name, value in (extra_fields or {}).items():
             part = QHttpPart()
-            part.setHeader(QNetworkRequest.ContentDispositionHeader, f'form-data; name="{name}"')
+            part.setHeader(QNetworkRequest.KnownHeaders.ContentDispositionHeader, f'form-data; name="{name}"')
             part.setBody(str(value).encode("utf-8"))
             multipart.append(part)
 
         file_device = QFile(file_path)
-        if not file_device.open(QIODevice.ReadOnly):
+        if not file_device.open(QIODevice.OpenModeFlag.ReadOnly):
             raise OSError(f"Impossible d'ouvrir le fichier à envoyer : {file_path}")
 
         import os
 
         file_part = QHttpPart()
         file_part.setHeader(
-            QNetworkRequest.ContentDispositionHeader,
+            QNetworkRequest.KnownHeaders.ContentDispositionHeader,
             f'form-data; name="{file_field_name}"; filename="{os.path.basename(file_path)}"',
         )
-        file_part.setHeader(QNetworkRequest.ContentTypeHeader, content_type)
+        file_part.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, content_type)
         file_part.setBodyDevice(file_device)
         file_device.setParent(multipart)
         multipart.append(file_part)
 
         request = QNetworkRequest(QUrl(url))
         try:
-            request.setAttribute(QNetworkRequest.DoNotBufferUploadDataAttribute, True)
+            request.setAttribute(QNetworkRequest.Attribute.DoNotBufferUploadDataAttribute, True)
         except Exception:
             pass
         self._inject_auth(request)

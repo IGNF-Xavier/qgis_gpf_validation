@@ -71,7 +71,7 @@ class ValidateTab(QWidget):
         source_grid.addWidget(self.source_combo, 0, 1, 1, 2)
 
         self.items_list = QListWidget()
-        self.items_list.setSelectionMode(QAbstractItemView.NoSelection)
+        self.items_list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         source_grid.addWidget(self.items_list, 1, 0, 1, 3)
 
         files_row = QHBoxLayout()
@@ -164,9 +164,9 @@ class ValidateTab(QWidget):
             for layer in QgsProject.instance().mapLayers().values():
                 if isinstance(layer, QgsVectorLayer) and layer.isValid():
                     item = QListWidgetItem(layer.name())
-                    item.setData(Qt.UserRole, ("layer", layer))
-                    item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-                    item.setCheckState(Qt.Unchecked)
+                    item.setData(Qt.ItemDataRole.UserRole, ("layer", layer))
+                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                    item.setCheckState(Qt.CheckState.Unchecked)
                     self.items_list.addItem(item)
 
     def _add_files(self) -> None:
@@ -178,9 +178,9 @@ class ValidateTab(QWidget):
         )
         for path in paths or []:
             item = QListWidgetItem(os.path.basename(path))
-            item.setData(Qt.UserRole, ("file", path))
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Unchecked)
+            item.setData(Qt.ItemDataRole.UserRole, ("file", path))
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Unchecked)
             self.items_list.addItem(item)
 
     def _clear_files(self) -> None:
@@ -194,8 +194,8 @@ class ValidateTab(QWidget):
         jobs = []
         for i in range(self.items_list.count()):
             item = self.items_list.item(i)
-            if item.checkState() == Qt.Checked:
-                jobs.append(item.data(Qt.UserRole))
+            if item.checkState() == Qt.CheckState.Checked:
+                jobs.append(item.data(Qt.ItemDataRole.UserRole))
         return jobs
 
     # ------------------------------------------------------------------

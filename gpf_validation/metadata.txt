@@ -14,11 +14,14 @@ email=geoplateforme@ign.fr
 deprecated=False
 experimental=False
 qgisMinimumVersion=3.34
-qgisMaximumVersion=3.99
+qgisMaximumVersion=4.99
 supportsQt6=True
 
-version=1.0.0
-changelog=Version 1.0.0 :
+version=1.0.1
+changelog=Version 1.0.1 :
+    - Correction : qgisMaximumVersion était plafonné à 3.99, excluant QGIS 4.0 et ultérieur alors que supportsQt6=True était déclaré. Relevé à 4.99.
+    - Correction : accès aux enums Qt en syntaxe non qualifiée (Qt.Checked, QDialog.Accepted, QAbstractItemView.SelectRows, QMessageBox.Yes, QNetworkRequest.ContentTypeHeader...), fragile sous PyQt6. Remplacé par la syntaxe qualifiée (Qt.CheckState.Checked, etc.), valide sous PyQt5 et PyQt6.
+    Version 1.0.0 :
     - Réécriture complète du plugin, architecture en couches (core / network / processing_provider / gui).
     - Un seul client API (fin des cinq copies quasi identiques du code HTTP).
     - Exécution asynchrone via QgsTask : l'interface ne se fige plus pendant un envoi.

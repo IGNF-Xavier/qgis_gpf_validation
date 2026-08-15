@@ -3,6 +3,12 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Le format suit approximativement [Keep a Changelog](https://keepachangelog.com/fr/).
 
+## [1.0.1] - 2026-08-15
+
+### Corrigé
+- `qgisMaximumVersion` était plafonné à `3.99` dans `metadata.txt`, ce qui excluait explicitement QGIS 4.0 et ultérieur du gestionnaire d'extensions, alors que `supportsQt6=True` était déclaré juste à côté (incohérent). Relevé à `4.99`.
+- Plusieurs accès à des enums Qt utilisaient encore la syntaxe non qualifiée héritée de PyQt5 (`Qt.Checked`, `QDialog.Accepted`, `QAbstractItemView.SelectRows`, `QMessageBox.Yes`, `QNetworkRequest.ContentTypeHeader`, `QHttpMultiPart.FormDataType`, `QIODevice.ReadOnly`...). PyQt6 (utilisé par QGIS 4) exige la forme qualifiée (`Qt.CheckState.Checked`, etc.) ; la syntaxe qualifiée fonctionne aussi sous PyQt5, donc c'est désormais la seule utilisée. Fichiers concernés : `network/http_client.py`, `gui/tabs/validate_tab.py`, `gui/tabs/validations_tab.py`, `gui/tabs/referentiels_tab.py`.
+
 ## [1.0.0] - 2026-08-11
 
 Réécriture complète du plugin (précédemment un fichier unique de ~1700
