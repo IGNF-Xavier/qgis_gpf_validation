@@ -1,0 +1,46 @@
+# Processing et scripts
+
+Tous les traitements sont dans la boîte à outils, fournisseur « Géoplateforme – Validation ».
+
+| Algorithme (`gpf_validation:…`) | Rôle |
+| --- | --- |
+| `geopf_upload_validate_from_layer` | Envoyer une couche et lancer |
+| `geopf_upload_validate_from_zip` | Envoyer une archive et lancer |
+| `geopf_upload_validate_from_vectorfile` | Envoyer un fichier vecteur et lancer |
+| `geopf_get_validation` | Consulter, en attendant la fin |
+| `geopf_list_validations` | Lister, avec export CSV |
+| `geopf_download_validation_outputs` | Rapport, source, donnée normalisée |
+| `geopf_download_validation_logs` | Logs |
+| `geopf_abort_validation` | Annuler |
+| `geopf_delete_validation_data` | Supprimer |
+| `geopf_fetch_referentiels_catalog` | Exporter le catalogue des modèles |
+
+## Dans le modeleur
+
+Enchaînez **envoi** → **consultation** (« Attendre la fin ») → **téléchargement**, en reliant la
+sortie `validationID`. La consultation fournit le nombre d'erreurs, utilisable comme condition.
+
+## En Python
+
+Depuis la console Python de QGIS, en remplaçant le chemin et l'identifiant d'authentification :
+
+```python
+import processing
+
+envoi = processing.run("gpf_validation:geopf_upload_validate_from_zip", {
+    "ZIP_FILE": "C:/donnees/mon_document.zip",
+    "MODEL_SOURCE": 1,
+    "MODEL_URL": "cnig_PLU_2024",   # nom de modèle ou URL
+    "SRS": "EPSG:2154",
+    "AUTH_CONFIG": "votre_authcfg",
+})
+
+etat = processing.run("gpf_validation:geopf_get_validation", {
+    "VALIDATION_ID": envoi["OUT_VALIDATION_ID"],
+    "WAIT": True,
+    "TIMEOUT": 900,
+    "AUTH_CONFIG": "votre_authcfg",
+})
+
+print(etat["OUT_STATUS"], int(etat["OUT_ERROR_COUNT"]), "erreur(s)")
+```

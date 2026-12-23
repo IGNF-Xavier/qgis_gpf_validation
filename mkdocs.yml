@@ -1,0 +1,45 @@
+site_name: Géoplateforme – Validation pour QGIS
+site_description: Documentation et tutoriel du plugin QGIS pour l'API Validation de la Géoplateforme
+site_url: https://ignf-xavier.github.io/qgis_gpf_validation/
+repo_url: https://github.com/IGNF-Xavier/qgis_gpf_validation
+repo_name: IGNF-Xavier/qgis_gpf_validation
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: fr
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: {icon: material/weather-night, name: Mode sombre}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: {icon: material/weather-sunny, name: Mode clair}
+  features:
+    - navigation.footer
+    - navigation.top
+    - content.code.copy
+
+plugins:
+  - search:
+      lang: fr
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.superfences
+
+nav:
+  - Accueil: index.md
+  - Installation: installation.md
+  - Authentification: authentification.md
+  - Tutoriel pas à pas: tutoriel.md
+  - Comprendre les résultats: resultats.md
+  - Référentiels et préparation des données: referentiels.md
+  - Processing et scripts: processing.md
+  - Dépannage: depannage.md
