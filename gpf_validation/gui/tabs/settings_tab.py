@@ -28,8 +28,9 @@ class SettingsTab(QWidget):
         layout.addLayout(form)
 
         help_label = QLabel(
-            "La configuration d'authentification doit être créée au préalable dans "
-            "QGIS ▸ Préférences ▸ Authentification (ou fournie par le plugin Géoplateforme)."
+            "L'API Validation exige une connexion OAuth2 à votre compte Géoplateforme. Le plus simple : "
+            "installez l'extension officielle « Géoplateforme », connectez-vous avec elle, puis "
+            "sélectionnez ici la configuration qu'elle a créée. Voir la documentation."
         )
         help_label.setWordWrap(True)
         help_label.setStyleSheet("color: #666;")

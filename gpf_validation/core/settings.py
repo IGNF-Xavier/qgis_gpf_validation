@@ -72,16 +72,5 @@ class PluginSettings:
 
     @staticmethod
     def set_custom_referentiels(referentiels: list[Referentiel]) -> None:
-        rows = [
-            {
-                "nom": r.nom,
-                "titre": r.titre,
-                "type": r.type,
-                "mandataire": r.mandataire,
-                "url_doc": r.url_doc,
-                "versions": "|".join(r.versions),
-                "statut": r.statut,
-            }
-            for r in referentiels
-        ]
+        rows = [r.to_dict() for r in referentiels]
         QgsSettings().setValue(SETTINGS_KEY_CUSTOM_CATALOG, json.dumps(rows, ensure_ascii=False))

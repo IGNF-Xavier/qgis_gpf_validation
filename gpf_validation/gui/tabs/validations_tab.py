@@ -1,4 +1,4 @@
-"""Onglet « Validations » : suivi, téléchargement et suppression."""
+"""Onglet « Validations » : suivi, détail, téléchargement, annulation, suppression."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from qgis.PyQt.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -23,12 +24,13 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ...core.api_client import ValidationApiClient
-from ...core.constants import VALIDATION_STATUSES
-from ...core.models import ValidationSummary
+from ...core.constants import LIST_MAX_LIMIT, STATUS_LABELS, VALIDATION_STATUSES
+from ...core.models import ValidationSummary, format_date
 from ...core.settings import PluginSettings
+from ..details_dialog import ValidationDetailsDialog
 from ..tasks import run_in_background
 
-_COLUMNS = ("validationID", "status", "dataset_name", "created")
+_COLUMNS = ("Statut", "Jeu de données", "Créée le (UTC)", "validationID")
 
 
 class ValidationsTab(QWidget):
@@ -40,63 +42,74 @@ class ValidationsTab(QWidget):
 
         filters = QGridLayout()
         self.status_combo = QComboBox()
-        self.status_combo.addItems(["(tous)"] + list(VALIDATION_STATUSES))
+        self.status_combo.addItem("(tous)", None)
+        for status in VALIDATION_STATUSES:
+            self.status_combo.addItem(STATUS_LABELS[status], status)
         self.dataset_edit = QLineEdit()
+        self.dataset_edit.setPlaceholderText("Nom de l'archive, * accepté")
         self.page_sb = QSpinBox()
         self.page_sb.setRange(1, 9999)
-        self.page_sb.setValue(1)
         self.limit_sb = QSpinBox()
-        self.limit_sb.setRange(1, 100)
-        self.limit_sb.setValue(50)
+        self.limit_sb.setRange(1, LIST_MAX_LIMIT)
+        self.limit_sb.setValue(LIST_MAX_LIMIT)
         self.list_btn = QPushButton("Lister")
-        self.list_btn.clicked.connect(self._list_validations)
+        self.list_btn.clicked.connect(self.list_validations)
         filters.addWidget(QLabel("Statut :"), 0, 0)
         filters.addWidget(self.status_combo, 0, 1)
         filters.addWidget(QLabel("Jeu de données :"), 0, 2)
         filters.addWidget(self.dataset_edit, 0, 3)
         filters.addWidget(QLabel("Page :"), 1, 0)
         filters.addWidget(self.page_sb, 1, 1)
-        filters.addWidget(QLabel("Limite :"), 1, 2)
+        filters.addWidget(QLabel("Par page :"), 1, 2)
         filters.addWidget(self.limit_sb, 1, 3)
         filters.addWidget(self.list_btn, 0, 4, 2, 1)
         outer.addLayout(filters)
 
-        self.status_label = QLabel("Aucun résultat pour le moment.")
+        self.status_label = QLabel("Cliquez sur « Lister » pour afficher vos validations.")
+        self.status_label.setWordWrap(True)
         self.status_label.setStyleSheet("color: #666;")
         outer.addWidget(self.status_label)
 
         self.table = QTableWidget(0, len(_COLUMNS))
         self.table.setHorizontalHeaderLabels(_COLUMNS)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.itemSelectionChanged.connect(self._on_selection_changed)
+        self.table.itemDoubleClicked.connect(lambda _item: self._show_details())
         outer.addWidget(self.table)
 
-        dl_row = QHBoxLayout()
+        actions = QHBoxLayout()
+        self.details_btn = QPushButton("Détails…")
+        self.details_btn.clicked.connect(self._show_details)
+        self.logs_btn = QPushButton("Logs (.txt)…")
+        self.logs_btn.clicked.connect(self._download_logs)
+        self.abort_btn = QPushButton("Annuler la validation…")
+        self.abort_btn.clicked.connect(self._abort_selected)
+        self.delete_btn = QPushButton("Supprimer…")
+        self.delete_btn.clicked.connect(self._delete_selected)
+        actions.addWidget(self.details_btn)
+        actions.addWidget(self.logs_btn)
+        actions.addStretch(1)
+        actions.addWidget(self.abort_btn)
+        actions.addWidget(self.delete_btn)
+        outer.addLayout(actions)
+
+        downloads = QHBoxLayout()
         self.report_cb = QCheckBox("Rapport (CSV)")
         self.report_cb.setChecked(True)
         self.source_cb = QCheckBox("Source")
-        self.normalized_cb = QCheckBox("Normalisé")
-        self.download_btn = QPushButton("Télécharger la sélection (SUCCESS uniquement)")
+        self.normalized_cb = QCheckBox("Données normalisées")
+        self.download_btn = QPushButton("Télécharger…")
         self.download_btn.clicked.connect(self._download_outputs)
-        dl_row.addWidget(self.report_cb)
-        dl_row.addWidget(self.source_cb)
-        dl_row.addWidget(self.normalized_cb)
-        dl_row.addStretch(1)
-        dl_row.addWidget(self.download_btn)
-        outer.addLayout(dl_row)
-
-        logs_row = QHBoxLayout()
-        self.logs_btn = QPushButton("Télécharger les logs (.txt)")
-        self.logs_btn.clicked.connect(self._download_logs)
-        self.delete_btn = QPushButton("Supprimer les données de la sélection…")
-        self.delete_btn.clicked.connect(self._delete_selected)
-        logs_row.addWidget(self.logs_btn)
-        logs_row.addStretch(1)
-        logs_row.addWidget(self.delete_btn)
-        outer.addLayout(logs_row)
+        downloads.addWidget(self.report_cb)
+        downloads.addWidget(self.source_cb)
+        downloads.addWidget(self.normalized_cb)
+        downloads.addStretch(1)
+        downloads.addWidget(self.download_btn)
+        outer.addLayout(downloads)
 
         self._on_selection_changed()
 
@@ -110,181 +123,201 @@ class ValidationsTab(QWidget):
             return None
         return ValidationApiClient(api_base=PluginSettings.api_base(), authcfg=authcfg)
 
-    def _selected_summary(self) -> ValidationSummary | None:
+    def _selected(self) -> ValidationSummary | None:
         row = self.table.currentRow()
-        if row < 0 or row >= len(self._rows):
+        if row < 0 or row >= len(self._rows) or not self.table.selectedItems():
             return None
         return self._rows[row]
 
     def _on_selection_changed(self) -> None:
-        summary = self._selected_summary()
-        is_success = bool(summary and summary.is_success)
-        self.download_btn.setEnabled(is_success)
-        self.normalized_cb.setEnabled(is_success)
-        self.logs_btn.setEnabled(summary is not None)
-        self.delete_btn.setEnabled(summary is not None)
+        summary = self._selected()
+        alive = bool(summary and not summary.is_deleted)
+        success = bool(summary and summary.is_success)
+        self.details_btn.setEnabled(summary is not None)
+        # L'API refuse les logs (409) tant que le traitement n'est pas fini.
+        self.logs_btn.setEnabled(alive and summary.is_finished)
+        self.delete_btn.setEnabled(alive)
+        self.abort_btn.setEnabled(bool(summary and summary.can_abort))
+        self.report_cb.setEnabled(success)
+        self.normalized_cb.setEnabled(success)
+        self.source_cb.setEnabled(alive)
+        self.download_btn.setEnabled(alive)
+
+    def _run(self, description: str, message: str, work, on_success) -> None:
+        """Lance `work` en arrière-plan et affiche l'erreur éventuelle."""
+        self.status_label.setText(message)
+        self.list_btn.setEnabled(False)
+
+        def done(result):
+            self.list_btn.setEnabled(True)
+            on_success(result)
+
+        def failed(exc):
+            self.list_btn.setEnabled(True)
+            self.status_label.setText(f"Erreur : {exc}")
+            self._on_selection_changed()
+
+        run_in_background(description, lambda is_canceled, set_progress: work(), done, failed)
 
     # ------------------------------------------------------------------
-    def _list_validations(self) -> None:
+    def list_validations(self, *_args) -> None:
         client = self._client()
         if client is None:
             return
-        status_idx = self.status_combo.currentIndex()
-        status = None if status_idx == 0 else VALIDATION_STATUSES[status_idx - 1]
-        dataset_name = self.dataset_edit.text().strip() or None
-        page = self.page_sb.value()
-        limit = self.limit_sb.value()
+        query = {
+            "page": self.page_sb.value(),
+            "limit": self.limit_sb.value(),
+            "dataset_name": self.dataset_edit.text().strip() or None,
+            "status": self.status_combo.currentData(),
+        }
 
-        self.list_btn.setEnabled(False)
-        self.status_label.setText("Chargement…")
+        def on_success(page):
+            self.show_rows(page.validations)
+            suite = " — d'autres résultats en page suivante." if page.has_next else "."
+            self.status_label.setText(f"{len(page.validations)} validation(s){suite}")
 
-        def work(is_canceled, set_progress):
-            return client.list_validations(page=page, limit=limit, dataset_name=dataset_name, status=status)
+        self._run("Liste des validations", "Chargement…", lambda: client.list_page(**query), on_success)
 
-        def on_success(summaries):
-            self.list_btn.setEnabled(True)
-            self._rows = summaries
-            self._populate_table()
-            self.status_label.setText(f"{len(summaries)} résultat(s).")
-
-        def on_error(exc):
-            self.list_btn.setEnabled(True)
-            self.status_label.setText(f"Erreur : {exc}")
-
-        run_in_background("Liste des validations", work, on_success, on_error)
-
-    def _populate_table(self) -> None:
-        self.table.setRowCount(0)
-        for summary in self._rows:
-            row = self.table.rowCount()
-            self.table.insertRow(row)
-            self.table.setItem(row, 0, QTableWidgetItem(summary.validation_id))
-            self.table.setItem(row, 1, QTableWidgetItem(summary.status))
-            self.table.setItem(row, 2, QTableWidgetItem(summary.dataset_name))
-            self.table.setItem(row, 3, QTableWidgetItem(summary.created))
+    def show_rows(self, summaries: list[ValidationSummary]) -> None:
+        self._rows = list(summaries)
+        self.table.clearSelection()
+        self.table.setRowCount(len(self._rows))
+        for row, summary in enumerate(self._rows):
+            values = (summary.status_label, summary.dataset_name, format_date(summary.created), summary.validation_id)
+            for column, value in enumerate(values):
+                self.table.setItem(row, column, QTableWidgetItem(value))
+        self.table.resizeColumnsToContents()
         self._on_selection_changed()
+
+    def _show_details(self) -> None:
+        summary = self._selected()
+        client = self._client() if summary else None
+        if client is None:
+            return
+        validation_id = summary.validation_id
+
+        def on_success(detail):
+            row = next((i for i, r in enumerate(self._rows) if r.validation_id == validation_id), -1)
+            if row >= 0:
+                self._rows[row] = detail
+                self.table.item(row, 0).setText(detail.status_label)
+            self.status_label.setText(f"Statut actualisé : {detail.status_label}.")
+            self._on_selection_changed()
+            ValidationDetailsDialog(detail, self).exec()
+
+        self._run("Détail de la validation", "Chargement du détail…", lambda: client.get_validation(validation_id), on_success)
 
     # ------------------------------------------------------------------
     def _download_outputs(self) -> None:
-        summary = self._selected_summary()
-        client = self._client()
-        if summary is None or client is None:
+        summary = self._selected()
+        client = self._client() if summary else None
+        if client is None:
             return
-        if not summary.is_success:
+        wanted = []
+        if summary.is_success and self.report_cb.isChecked():
+            wanted.append(("results.csv", client.download_results_csv))
+        if self.source_cb.isChecked():
+            wanted.append(("source.zip", client.download_source_file))
+        if summary.has_normalized_output and self.normalized_cb.isChecked():
+            wanted.append(("normalized.zip", client.download_normalized_file))
+        if not wanted:
             QMessageBox.information(
-                self, "Téléchargement", "Les résultats ne sont disponibles que pour les validations au statut SUCCESS."
+                self,
+                "Téléchargement",
+                "Rien à télécharger : le rapport et les données normalisées n'existent que pour une validation "
+                "terminée (et lancée avec la normalisation). La source reste disponible pendant la rétention.",
             )
-            return
-
-        want_report = self.report_cb.isChecked()
-        want_source = self.source_cb.isChecked()
-        want_normalized = self.normalized_cb.isChecked() and bool(summary.normalize)
-        if not (want_report or want_source or want_normalized):
-            QMessageBox.information(self, "Téléchargement", "Aucun élément sélectionné.")
             return
 
         directory = QFileDialog.getExistingDirectory(self, "Dossier de destination", PluginSettings.last_save_dir())
         if not directory:
             return
         PluginSettings.set_last_save_dir(directory)
-
-        self.download_btn.setEnabled(False)
-        self.status_label.setText("Téléchargement en cours…")
         validation_id = summary.validation_id
 
-        def work(is_canceled, set_progress):
-            paths = {}
-            if want_report:
-                path = os.path.join(directory, f"{validation_id}_results.csv")
+        def work():
+            paths = []
+            for suffix, download in wanted:
+                content = download(validation_id)
+                path = os.path.join(directory, f"{validation_id}_{suffix}")
                 with open(path, "wb") as handle:
-                    handle.write(client.download_results_csv(validation_id))
-                paths["report"] = path
-            if want_source:
-                path = os.path.join(directory, f"{validation_id}_source.zip")
-                with open(path, "wb") as handle:
-                    handle.write(client.download_source_file(validation_id).body)
-                paths["source"] = path
-            if want_normalized:
-                path = os.path.join(directory, f"{validation_id}_normalized.zip")
-                with open(path, "wb") as handle:
-                    handle.write(client.download_normalized_file(validation_id).body)
-                paths["normalized"] = path
+                    handle.write(content)
+                paths.append(path)
             return paths
 
-        def on_success(paths):
-            self.download_btn.setEnabled(True)
-            self.status_label.setText("Téléchargement terminé : " + ", ".join(paths.values()))
-
-        def on_error(exc):
-            self.download_btn.setEnabled(True)
-            self.status_label.setText(f"Échec du téléchargement : {exc}")
-
-        run_in_background("Téléchargement des résultats", work, on_success, on_error)
+        self._run(
+            "Téléchargement des résultats",
+            "Téléchargement en cours…",
+            work,
+            lambda paths: self.status_label.setText("Enregistré : " + ", ".join(paths)),
+        )
 
     def _download_logs(self) -> None:
-        summary = self._selected_summary()
-        client = self._client()
-        if summary is None or client is None:
+        summary = self._selected()
+        client = self._client() if summary else None
+        if client is None:
             return
-
-        default_name = f"{summary.validation_id}_logs.txt"
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Enregistrer les logs", os.path.join(PluginSettings.last_save_dir(), default_name), "Texte (*.txt)"
-        )
+        default = os.path.join(PluginSettings.last_save_dir(), f"{summary.validation_id}_logs.txt")
+        path, _ = QFileDialog.getSaveFileName(self, "Enregistrer les logs", default, "Texte (*.txt)")
         if not path:
             return
         PluginSettings.remember_save_dir(path)
-
-        self.logs_btn.setEnabled(False)
-        self.status_label.setText("Téléchargement des logs…")
         validation_id = summary.validation_id
 
-        def work(is_canceled, set_progress):
+        def work():
             lines = client.download_logs(validation_id)
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(lines))
             return len(lines)
 
-        def on_success(count):
-            self.logs_btn.setEnabled(True)
-            self.status_label.setText(f"{count} ligne(s) de log enregistrée(s) : {path}")
+        self._run(
+            "Téléchargement des logs",
+            "Téléchargement des logs…",
+            work,
+            lambda count: self.status_label.setText(f"{count} ligne(s) de log enregistrée(s) : {path}"),
+        )
 
-        def on_error(exc):
-            self.logs_btn.setEnabled(True)
-            self.status_label.setText(f"Échec du téléchargement des logs : {exc}")
-
-        run_in_background("Téléchargement des logs", work, on_success, on_error)
-
-    def _delete_selected(self) -> None:
-        summary = self._selected_summary()
-        client = self._client()
-        if summary is None or client is None:
-            return
-        confirm = QMessageBox.question(
+    # ------------------------------------------------------------------
+    def _confirm(self, title: str, question: str) -> bool:
+        answer = QMessageBox.question(
             self,
-            "Confirmer la suppression",
-            f"Supprimer les données (source et normalisé) de la validation {summary.validation_id} ?\n"
-            "Le rapport (results.csv) restera consultable.",
+            title,
+            question,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
-        if confirm != QMessageBox.StandardButton.Yes:
-            return
+        return answer == QMessageBox.StandardButton.Yes
 
-        self.delete_btn.setEnabled(False)
-        self.status_label.setText("Suppression en cours…")
+    def _destroy(self, title: str, question: str, action_name: str, done_message: str) -> None:
+        summary = self._selected()
+        client = self._client() if summary else None
+        if client is None:
+            return
+        name = summary.dataset_name or summary.validation_id
+        if not self._confirm(title, question.format(name=name)):
+            return
         validation_id = summary.validation_id
 
-        def work(is_canceled, set_progress):
-            client.delete_validation_data(validation_id)
-            return validation_id
+        def on_success(_result):
+            self.status_label.setText(done_message.format(name=name))
+            self.list_validations()
 
-        def on_success(deleted_id):
-            self.delete_btn.setEnabled(True)
-            self.status_label.setText(f"Données supprimées pour {deleted_id}.")
+        self._run(title, "Opération en cours…", lambda: getattr(client, action_name)(validation_id), on_success)
 
-        def on_error(exc):
-            self.delete_btn.setEnabled(True)
-            self.status_label.setText(f"Échec de la suppression : {exc}")
+    def _abort_selected(self) -> None:
+        self._destroy(
+            "Annuler la validation",
+            "Annuler la validation « {name} » ?\nLe traitement sera interrompu et ses ressources (données, logs) "
+            "ne seront plus récupérables. Cette action est définitive.",
+            "abort_validation",
+            "Validation « {name} » annulée.",
+        )
 
-        run_in_background("Suppression des données", work, on_success, on_error)
+    def _delete_selected(self) -> None:
+        self._destroy(
+            "Supprimer la validation",
+            "Supprimer la validation « {name} » ?\nToutes ses ressources (données, rapport, logs) seront effacées "
+            "de la plateforme. Cette action est définitive.",
+            "delete_validation",
+            "Validation « {name} » supprimée.",
+        )

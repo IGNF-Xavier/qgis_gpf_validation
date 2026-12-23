@@ -1,80 +1,48 @@
-"""Tests du parsing du catalogue de référentiels (schema.data.gouv.fr).
+"""Tests du catalogue de modèles (sans réseau ni QGIS)."""
 
-Le module `gpf_validation.core.referentiel_catalog` n'utilise que
-`urllib`/`json`/`csv` : ces tests s'exécutent sans QGIS.
-"""
+from gpf_validation.core import referentiel_catalog as catalog
 
-from gpf_validation.core.models import Referentiel
-from gpf_validation.core.referentiel_catalog import builtin_referentiels, parse_schema_index, write_csv
+RAW = "https://raw.githubusercontent.com/IGNF/validator-config-gpu/main/config/cnig_PLU_2024/files.json"
+PUBLISHED = "https://ignf.github.io/validator-config-gpu/config/cnig_PLU_2024/files.json"
 
-SAMPLE_INDEX = {
-    "schemas": [
-        {
-            "name": "cnig/pcrs",
-            "title": "PCRS CNIG",
-            "schema_type": "jsonschema",
-            "contact": "cnig",
-            "schema_url": "https://example.org/pcrs/document.json",
-            "versions": [
-                {"version": "1.0", "schema_url": "https://example.org/pcrs/1.0/document.json"},
-                {"version": "2.0", "schema_url": "https://example.org/pcrs/2.0/document.json"},
-            ],
-            "status": "stable",
-        },
-        {
-            "name": "non-json",
-            "title": "Schéma non JSON",
-            "schema_type": "jsonschema",
-            "schema_url": "https://example.org/non-json/document.yaml",
-            "versions": [],
-        },
-        {
-            "name": "other-type",
-            "title": "Autre type",
-            "schema_type": "tableschema",
-            "schema_url": "https://example.org/other/document.json",
-            "versions": [],
-        },
+
+def test_model_name_becomes_published_url():
+    assert catalog.normalize_model_url(" cnig_PLU_2024 ") == PUBLISHED
+
+
+def test_github_page_becomes_raw_file():
+    page = "https://github.com/IGNF/validator-config-gpu/blob/main/config/cnig_PLU_2024/files.json"
+    assert catalog.normalize_model_url(page) == RAW
+
+
+def test_other_urls_are_untouched():
+    assert catalog.normalize_model_url("https://example.org/document.json") == "https://example.org/document.json"
+
+
+def test_builtin_catalogue_starts_with_pcrs_and_lists_urbanism_models():
+    referentiels = catalog.builtin_referentiels()
+    assert referentiels[0].nom == "CNIG_PCRS_v2.0"
+    by_name = {r.nom: r for r in referentiels}
+    assert by_name["cnig_PLU_2024"].url_doc == PUBLISHED
+    assert by_name["cnig_PLU_2024"].plugins == "CNIG"
+    assert by_name["cnig_SUP_PM1_2016"].famille == "SUP"
+    assert by_name["GPU_MEC_2025"].plugins == ""
+    assert len(referentiels) > 100
+
+
+def test_parse_gpu_listing_keeps_model_folders_only():
+    listing = [
+        {"type": "dir", "name": "cnig_CC_2024"},
+        {"type": "file", "name": "variables.json"},
+        {"type": "dir", "name": "autre"},
     ]
-}
-
-
-def test_parse_schema_index_filters_non_json_schema_urls():
-    referentiels = parse_schema_index(SAMPLE_INDEX)
-    urls_found = {r.url_doc for r in referentiels}
-    assert "https://example.org/pcrs/document.json" in urls_found
-    assert "https://example.org/non-json/document.yaml" not in urls_found
-
-
-def test_parse_schema_index_type_filter():
-    referentiels = parse_schema_index(SAMPLE_INDEX, type_filter="tableschema")
-    assert len(referentiels) == 1
-    assert referentiels[0].nom == "other-type"
-
-
-def test_parse_schema_index_versions_all_vs_latest_only():
-    all_versions = parse_schema_index(SAMPLE_INDEX, include_all_versions=True)
-    pcrs = next(r for r in all_versions if r.nom == "cnig/pcrs")
-    assert pcrs.versions == ("1.0", "2.0")
-
-    latest_only = parse_schema_index(SAMPLE_INDEX, include_all_versions=False)
-    pcrs_latest = next(r for r in latest_only if r.nom == "cnig/pcrs")
-    assert pcrs_latest.versions == ("2.0",)
-
-
-def test_builtin_referentiels_not_empty():
-    referentiels = builtin_referentiels()
-    assert len(referentiels) >= 1
-    assert all(r.url_doc.startswith("https://") for r in referentiels)
+    assert catalog.parse_gpu_listing(listing) == ["cnig_CC_2024"]
+    assert catalog.parse_gpu_listing({"message": "rate limit"}) == []
 
 
 def test_write_csv(tmp_path):
-    referentiels = [
-        Referentiel(nom="a", titre="A", url_doc="https://example.org/a.json", versions=("1.0",), statut="stable")
-    ]
     out_path = tmp_path / "referentiels.csv"
-    count = write_csv(str(out_path), referentiels)
-    assert count == 1
+    assert catalog.write_csv(str(out_path), catalog.builtin_referentiels(["cnig_PLU_2024"])) == 3
     content = out_path.read_text(encoding="utf-8")
-    assert "nom,titre,type,mandataire,url_doc,versions,statut" in content
-    assert "https://example.org/a.json" in content
+    assert content.startswith("nom,titre,famille,source,plugins,url_doc")
+    assert PUBLISHED in content

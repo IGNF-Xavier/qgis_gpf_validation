@@ -15,7 +15,7 @@ from qgis.core import (
     QgsProcessingParameterString,
 )
 
-from ...core.constants import VALIDATION_STATUSES
+from ...core.constants import LIST_MAX_LIMIT, VALIDATION_STATUSES
 from ...core.exceptions import GpfValidationError
 from .base import GpfAlgorithmBase
 
@@ -39,9 +39,9 @@ class ListValidationsAlgorithm(GpfAlgorithmBase):
 
     def shortHelpString(self):
         return (
-            "Liste les validations existantes avec filtres (statut, nom de jeu de données) "
-            "et export CSV optionnel. Cocher « Inclure les détails » ajoute une requête par "
-            "validation (modèle, srs, normalize, encoding...)."
+            "Liste les validations existantes avec filtres (statut, nom de jeu de données, * accepté) "
+            "et export CSV facultatif. « Inclure les détails » ajoute une requête par validation "
+            "(modèle, SRS, dates de lancement et de fin...)."
         )
 
     def createInstance(self):
@@ -54,12 +54,12 @@ class ListValidationsAlgorithm(GpfAlgorithmBase):
         self.addParameter(
             QgsProcessingParameterString(self.FILTER_DATASET_NAME, "Filtrer par nom de jeu de données", optional=True)
         )
-        self.addParameter(
-            QgsProcessingParameterNumber(self.PAGE, "Page", QgsProcessingParameterNumber.Integer, defaultValue=1, minValue=1)
-        )
+        integer = QgsProcessingParameterNumber.Type.Integer
+        self.addParameter(QgsProcessingParameterNumber(self.PAGE, "Page", integer, defaultValue=1, minValue=1))
         self.addParameter(
             QgsProcessingParameterNumber(
-                self.LIMIT, "Limite (1 à 100)", QgsProcessingParameterNumber.Integer, defaultValue=50, minValue=1, maxValue=100
+                self.LIMIT, f"Résultats par page (1 à {LIST_MAX_LIMIT})", integer,
+                defaultValue=LIST_MAX_LIMIT, minValue=1, maxValue=LIST_MAX_LIMIT,
             )
         )
         self.addParameter(QgsProcessingParameterBoolean(self.INCLUDE_DETAILS, "Inclure les détails", defaultValue=False))
@@ -75,24 +75,34 @@ class ListValidationsAlgorithm(GpfAlgorithmBase):
         status = None if status_idx == 0 else self._STATUS_OPTIONS[status_idx]
 
         try:
-            summaries = client.list_validations(
+            page = client.list_page(
                 page=self.parameterAsInt(parameters, self.PAGE, context),
                 limit=self.parameterAsInt(parameters, self.LIMIT, context),
                 dataset_name=self.parameterAsString(parameters, self.FILTER_DATASET_NAME, context).strip() or None,
                 status=status,
-                with_details=self.parameterAsBool(parameters, self.INCLUDE_DETAILS, context),
             )
+            summaries = page.validations
+            if self.parameterAsBool(parameters, self.INCLUDE_DETAILS, context):
+                summaries = []
+                for index, item in enumerate(page.validations):
+                    if feedback.isCanceled():
+                        break
+                    feedback.setProgress(int(100 * index / len(page.validations)))
+                    summaries.append(client.get_validation(item.validation_id))
         except GpfValidationError as exc:
             raise QgsProcessingException(str(exc)) from exc
 
-        feedback.pushInfo(f"{len(summaries)} validation(s) trouvée(s).")
+        feedback.pushInfo(f"{len(summaries)} validation(s) sur cette page.")
+        if page.has_next:
+            feedback.pushInfo("D'autres résultats existent en page suivante.")
 
         csv_path = self.parameterAsFileOutput(parameters, self.EXPORT_CSV, context)
         if csv_path:
             with open(csv_path, "w", encoding="utf-8", newline="") as handle:
                 writer = csv.writer(handle)
                 writer.writerow(
-                    ["validationID", "status", "dataset_name", "created", "model", "srs", "normalize", "max-errors", "plugins", "encoding"]
+                    ["validationID", "status", "dataset_name", "created", "started", "finished",
+                     "model", "srs", "normalize", "max-errors", "plugins", "encoding"]
                 )
                 for summary in summaries:
                     plugins = ",".join(summary.plugins) if isinstance(summary.plugins, list) else (summary.plugins or "")
@@ -102,6 +112,8 @@ class ListValidationsAlgorithm(GpfAlgorithmBase):
                             summary.status,
                             summary.dataset_name,
                             summary.created,
+                            summary.started,
+                            summary.finished,
                             summary.model or "",
                             summary.srs or "",
                             summary.normalize,
@@ -118,6 +130,8 @@ class ListValidationsAlgorithm(GpfAlgorithmBase):
                 "status": summary.status,
                 "dataset_name": summary.dataset_name,
                 "created": summary.created,
+                "started": summary.started,
+                "finished": summary.finished,
                 "model": summary.model,
                 "srs": summary.srs,
                 "normalize": summary.normalize,

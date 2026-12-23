@@ -1,10 +1,10 @@
 [general]
 name=Géoplateforme - Validation
-about=Téléverse, lance, suit et récupère les résultats des validations de l'API Validation de la Géoplateforme, directement depuis QGIS. Les référentiels (schémas de validation) proposés proviennent du catalogue schema.data.gouv.fr.
-description=Interface QGIS pour l'API Validation de la Géoplateforme (https://data.geopf.fr/validation/api) : téléversement de couches ou de fichiers, suivi des validations, téléchargement des résultats et des logs, catalogue de référentiels. Attention : tous les schémas de schema.data.gouv.fr ne sont pas compatibles avec l'API Validation.
+about=Valide des données géographiques avec l'API Validation de la Géoplateforme : envoi, suivi, messages d'erreur, rapport, données normalisées et logs. Référentiels CNIG (urbanisme, PCRS, PPR) publiés par IGNF. Nécessite un compte Géoplateforme (OAuth2).
+description=Interface QGIS pour l'API Validation de la Géoplateforme.
 category=Web
 hasProcessingProvider=True
-tags=Géoplateforme,geoplateforme,IGN,validation,qualité des données,schéma,référentiel,PCRS
+tags=Géoplateforme,geoplateforme,IGN,validation,qualité des données,schéma,référentiel,PCRS,PLU,urbanisme,CNIG
 
 icon=resources/icon.png
 
@@ -17,8 +17,15 @@ qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 supportsQt6=True
 
-version=1.0.1
-changelog=Version 1.0.1 :
+version=1.1.0
+changelog=Version 1.1.0 :
+    - Mise à jour pour l'API Validation actuelle (route normalisée, plugins, rétention, logs, statuts).
+    - Correction majeure : aucune requête n'aboutissait sous QGIS 4.
+    - Correction : le jeton n'est plus envoyé à l'hébergeur des modèles.
+    - Annulation, détail des messages d'erreur, archives 7z et tar.
+    - Référentiels : modèles CNIG et PCRS publiés par IGNF.
+    - Documentation : https://ignf-xavier.github.io/qgis_gpf_validation/
+    Version 1.0.1 :
     - Correction : qgisMaximumVersion était plafonné à 3.99, excluant QGIS 4.0 et ultérieur alors que supportsQt6=True était déclaré. Relevé à 4.99.
     - Correction : accès aux enums Qt en syntaxe non qualifiée (Qt.Checked, QDialog.Accepted, QAbstractItemView.SelectRows, QMessageBox.Yes, QNetworkRequest.ContentTypeHeader...), fragile sous PyQt6. Remplacé par la syntaxe qualifiée (Qt.CheckState.Checked, etc.), valide sous PyQt5 et PyQt6.
     Version 1.0.0 :
@@ -29,8 +36,8 @@ changelog=Version 1.0.1 :
     - Séparation stricte entre téléchargement des résultats (SUCCESS uniquement) et des logs (tout statut).
     - Suite de tests unitaires (construction des URLs, catalogue de référentiels, modèles de données).
 
-# homepage=
-# tracker=
-# repository=
+homepage=https://ignf-xavier.github.io/qgis_gpf_validation/
+tracker=https://github.com/IGNF-Xavier/qgis_gpf_validation/issues
+repository=https://github.com/IGNF-Xavier/qgis_gpf_validation
 
 server=False

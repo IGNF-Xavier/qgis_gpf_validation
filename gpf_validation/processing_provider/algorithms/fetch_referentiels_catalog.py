@@ -1,4 +1,4 @@
-"""Algorithme : exporter en CSV le catalogue de référentiels (schema.data.gouv.fr)."""
+"""Algorithme : exporter en CSV le catalogue des modèles de validation."""
 
 from __future__ import annotations
 
@@ -7,32 +7,21 @@ from qgis.core import (
     QgsProcessingException,
     QgsProcessingOutputNumber,
     QgsProcessingParameterBoolean,
-    QgsProcessingParameterEnum,
     QgsProcessingParameterFileDestination,
     QgsProcessingParameterString,
 )
 
-from ...core.constants import SCHEMA_DATA_GOUV_CATALOG_URL, SCHEMA_TYPES
 from ...core.exceptions import GpfValidationError
-from ...core.referentiel_catalog import fetch_referentiels, write_csv
+from ...core.referentiel_catalog import builtin_referentiels, fetch_gpu_model_names, write_csv
 
 
 class FetchReferentielsCatalogAlgorithm(QgsProcessingAlgorithm):
-    """Cet algorithme est volontairement indépendant de l'API Validation :
-
-    le catalogue de référentiels est publié par schema.data.gouv.fr, pas
-    par la Géoplateforme elle-même, et ne nécessite donc aucune
-    authentification (`authcfg`).
-    """
+    """Indépendant de l'API Validation : aucune authentification nécessaire."""
 
     OUT_CSV = "OUT_CSV"
-    API_URL = "API_URL"
-    FILTER_TYPE = "FILTER_TYPE"
-    INCLUDE_VERSIONS = "INCLUDE_VERSIONS"
-    TIMEOUT = "TIMEOUT"
+    FAMILY = "FAMILY"
+    REFRESH = "REFRESH"
     OUT_COUNT = "OUT_COUNT"
-
-    _TYPE_OPTIONS = ("(tous)",) + SCHEMA_TYPES
 
     def group(self):
         return "Géoplateforme – Outils"
@@ -48,44 +37,35 @@ class FetchReferentielsCatalogAlgorithm(QgsProcessingAlgorithm):
 
     def shortHelpString(self):
         return (
-            f"Télécharge l'index des schémas publié sur {SCHEMA_DATA_GOUV_CATALOG_URL} et "
-            "produit un CSV (nom, titre, type, mandataire, url_doc, versions, statut). "
-            "Seules les entrées dont le schéma courant pointe vers un fichier .json sont "
-            "conservées, car l'API Validation attend un modèle JSON."
+            "Produit un CSV (nom, titre, famille, source, plugins, url_doc) des modèles de validation "
+            "publiés par IGNF. La liste embarquée dans le plugin est utilisée, sauf si vous demandez "
+            "de l'actualiser depuis GitHub."
         )
 
     def createInstance(self):
         return FetchReferentielsCatalogAlgorithm()
 
     def initAlgorithm(self, config=None):
-        self.addParameter(QgsProcessingParameterFileDestination(self.OUT_CSV, "Fichier CSV de sortie", "referentiels.csv"))
         self.addParameter(
-            QgsProcessingParameterString(self.API_URL, "URL de l'index des schémas", defaultValue=SCHEMA_DATA_GOUV_CATALOG_URL)
+            QgsProcessingParameterFileDestination(self.OUT_CSV, "Fichier CSV de sortie", "CSV (*.csv)")
         )
         self.addParameter(
-            QgsProcessingParameterEnum(self.FILTER_TYPE, "Filtrer par type de schéma", options=list(self._TYPE_OPTIONS), defaultValue=0)
+            QgsProcessingParameterString(self.FAMILY, "Famille (PLU, SUP, PCRS... ; vide : toutes)", optional=True)
         )
-        self.addParameter(QgsProcessingParameterBoolean(self.INCLUDE_VERSIONS, "Inclure toutes les versions", defaultValue=True))
-        self.addParameter(QgsProcessingParameterString(self.TIMEOUT, "Timeout (secondes)", defaultValue="30"))
+        self.addParameter(
+            QgsProcessingParameterBoolean(self.REFRESH, "Actualiser la liste depuis GitHub", defaultValue=False)
+        )
         self.addOutput(QgsProcessingOutputNumber(self.OUT_COUNT, "Nombre de référentiels"))
 
     def processAlgorithm(self, parameters, context, feedback):
         out_csv = self.parameterAsFileOutput(parameters, self.OUT_CSV, context)
-        api_url = self.parameterAsString(parameters, self.API_URL, context).strip() or SCHEMA_DATA_GOUV_CATALOG_URL
-        type_idx = self.parameterAsEnum(parameters, self.FILTER_TYPE, context)
-        type_filter = None if type_idx == 0 else self._TYPE_OPTIONS[type_idx]
-        include_versions = self.parameterAsBool(parameters, self.INCLUDE_VERSIONS, context)
+        family = self.parameterAsString(parameters, self.FAMILY, context).strip().lower()
         try:
-            timeout = int(self.parameterAsString(parameters, self.TIMEOUT, context))
-        except ValueError:
-            timeout = 30
-
-        feedback.pushInfo(f"Téléchargement de l'index : {api_url}")
-        try:
-            referentiels = fetch_referentiels(url=api_url, type_filter=type_filter, include_all_versions=include_versions, timeout=timeout)
+            names = fetch_gpu_model_names() if self.parameterAsBool(parameters, self.REFRESH, context) else None
         except GpfValidationError as exc:
             raise QgsProcessingException(str(exc)) from exc
 
+        referentiels = [r for r in builtin_referentiels(names) if not family or r.famille.lower() == family]
         count = write_csv(out_csv, referentiels)
         feedback.pushInfo(f"{count} référentiel(s) écrit(s) dans {out_csv}")
         return {self.OUT_CSV: out_csv, self.OUT_COUNT: float(count)}

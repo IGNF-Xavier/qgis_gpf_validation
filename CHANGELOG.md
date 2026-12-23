@@ -3,6 +3,33 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Le format suit approximativement [Keep a Changelog](https://keepachangelog.com/fr/).
 
+## [1.1.0] - 2026-12-23
+
+Mise à jour pour l'API Validation actuelle.
+
+### Corrigé
+- **QGIS 4 : aucune requête n'aboutissait** (`exec_()` n'existe plus sous PyQt6).
+- Le jeton d'authentification était envoyé au serveur hébergeant le modèle de validation.
+- Téléchargement de la donnée normalisée : la route est `/files/normalized`.
+- Paramètre `plugins` envoyé comme chaîne et `extra` comme objet ; rétention passée dans l'URL.
+- Logs demandés en une fois (l'API ne les pagine pas).
+- Statut `ABORTED` inexistant remplacé par `DELETED` ; 50 résultats par page au maximum.
+- Dans la fenêtre, l'erreur d'un envoi était aussitôt remplacée par « Terminé ».
+- La table exportée s'appelait `dataset` au lieu du nom de la couche ; un GeoPackage à plusieurs
+  tables ne conservait que la première.
+
+### Ajouté
+- Annulation d'une validation en cours.
+- Détail d'une validation avec la liste des messages du validateur.
+- Algorithmes « Consulter une validation (attendre la fin) » et « Annuler une validation ».
+- Envoi des archives `.7z`, `.tar`, `.tar.gz`.
+- Documentation et tutoriel sur GitHub Pages.
+
+### Changé
+- Référentiels : modèles IGNF désignés par le guide du service, à la place du catalogue
+  schema.data.gouv.fr dont les schémas ne sont pas au format du validateur.
+- Supprimer une validation efface toutes ses ressources, rapport compris.
+
 ## [1.0.1] - 2026-08-15
 
 ### Corrigé

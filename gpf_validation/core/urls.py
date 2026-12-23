@@ -2,8 +2,8 @@
 
 Fonctions pures (pas d'appel réseau, pas de dépendance à Qt/QGIS) afin de
 pouvoir vérifier par des tests unitaires classiques que le plugin dialogue
-avec l'API comme documenté :
-https://geoplateforme.github.io/tutoriels/production/hautniveau/validation/api/
+avec l'API comme décrit par sa spécification OpenAPI :
+https://data.geopf.fr/validation/v3/api-docs
 """
 
 from __future__ import annotations
@@ -11,13 +11,24 @@ from __future__ import annotations
 from collections.abc import Iterable
 from urllib.parse import quote
 
+from .constants import LIST_MAX_LIMIT
+
 
 def validations_url(api_base: str) -> str:
     return f"{api_base.rstrip('/')}/validations"
 
 
+def create_validation_url(api_base: str, retention_days: int) -> str:
+    """La rétention est un paramètre d'URL, pas un champ du formulaire."""
+    return f"{validations_url(api_base)}?retention={int(retention_days)}"
+
+
 def validation_detail_url(api_base: str, validation_id: str) -> str:
-    return f"{validations_url(api_base)}/{validation_id}"
+    return f"{validations_url(api_base)}/{quote(validation_id.strip(), safe='')}"
+
+
+def abort_url(api_base: str, validation_id: str) -> str:
+    return f"{validation_detail_url(api_base, validation_id)}/abort"
 
 
 def results_csv_url(api_base: str, validation_id: str) -> str:
@@ -29,25 +40,27 @@ def source_file_url(api_base: str, validation_id: str) -> str:
 
 
 def normalized_file_url(api_base: str, validation_id: str) -> str:
-    return f"{validation_detail_url(api_base, validation_id)}/files/normalize"
+    return f"{validation_detail_url(api_base, validation_id)}/files/normalized"
 
 
-def logs_url(api_base: str, validation_id: str, page: int = 1, limit: int = 1000) -> str:
-    return f"{validation_detail_url(api_base, validation_id)}/logs?page={page}&limit={limit}"
+def logs_url(api_base: str, validation_id: str) -> str:
+    return f"{validation_detail_url(api_base, validation_id)}/logs"
 
 
 def list_validations_url(
     api_base: str,
     page: int = 1,
-    limit: int = 100,
+    limit: int = LIST_MAX_LIMIT,
     dataset_name: str | None = None,
     status: str | None = None,
 ) -> str:
-    query = [f"page={page}", f"limit={limit}"]
+    limit = max(1, min(int(limit), LIST_MAX_LIMIT))
+    query = [f"page={max(1, int(page))}", f"limit={limit}"]
     if dataset_name:
-        query.append(f"dataset_name={quote(dataset_name)}")
+        # `*` est le joker reconnu par l'API : il doit rester tel quel.
+        query.append(f"dataset_name={quote(dataset_name, safe='*')}")
     if status:
-        query.append(f"status={quote(status)}")
+        query.append(f"status={quote(status.upper())}")
     return f"{validations_url(api_base)}?{'&'.join(query)}"
 
 
@@ -57,27 +70,30 @@ def build_start_arguments(
     max_errors: int,
     normalize: bool,
     encoding: str,
-    plugins: Iterable[str] | None = None,
+    plugins: Iterable[str] | str | None = None,
     extra: dict | None = None,
 ) -> dict:
-    """Construit le corps JSON envoyé pour démarrer une validation.
+    """Construit le corps JSON du PATCH qui lance une validation.
 
-    Les clés `extra` ne peuvent jamais écraser un paramètre "connu" : c'est
-    volontaire, pour éviter qu'un champ libre mal formé ne corrompe une
-    valeur saisie explicitement dans l'interface.
+    `plugins` est une chaîne (noms séparés par des virgules) et `extra` un
+    objet à part entière : ses clés ne peuvent donc pas écraser les
+    paramètres saisis dans l'interface.
     """
-    args = {
+    args: dict = {
         "model": model_url,
         "srs": srs,
         "max-errors": int(max_errors),
         "normalize": bool(normalize),
-        "encoding": encoding,
     }
-    plugin_list = [p for p in (plugins or []) if p]
-    if plugin_list:
-        args["plugins"] = plugin_list
-    for key, value in (extra or {}).items():
-        args.setdefault(key, value)
+    if encoding:
+        args["encoding"] = encoding
+    if isinstance(plugins, str):
+        plugins = parse_plugins_field(plugins)
+    joined = ",".join(p for p in (plugins or []) if p)
+    if joined:
+        args["plugins"] = joined
+    if extra:
+        args["extra"] = extra
     return args
 
 

@@ -1,119 +1,125 @@
-"""Récupération et mise en forme du catalogue de référentiels.
+"""Catalogue des modèles de validation.
 
-La Géoplateforme s'appuie sur schema.data.gouv.fr comme registre de
-schémas de validation (voir `SCHEMA_DATA_GOUV_CATALOG_URL`). Ce module ne
-dépend ni de Qt ni de QGIS : il n'utilise que `urllib` (comme le faisait le
-plugin d'origine) afin de pouvoir être testé avec un simple `pytest`, et
-d'être réutilisable depuis un algorithme Processing comme depuis un widget.
+Le service de validation attend un modèle au format de
+[IGNF/validator](https://github.com/IGNF/validator). Le guide officiel
+désigne deux sources :
+
+- les standards d'urbanisme CNIG : dépôt IGNF/validator-config-gpu ;
+- les autres standards : dépôt IGNF/validator.
+
+La liste des modèles est embarquée dans le plugin (aucun appel réseau pour
+l'afficher) et peut être actualisée depuis GitHub à la demande. Ce module ne
+dépend ni de Qt ni de QGIS.
 """
 
 from __future__ import annotations
 
 import csv
 import json
-import ssl
+import os
+import re
 import urllib.request
 
-from .constants import BUILTIN_REFERENTIELS, SCHEMA_DATA_GOUV_CATALOG_URL
+from .constants import GPU_MODEL_URL_TEMPLATE, GPU_MODELS_LISTING_URL, VALIDATOR_MODELS
 from .exceptions import ModelResolutionError
 from .models import Referentiel
 
-# Champs candidats pour le statut de maturité d'un schéma, dans l'index
-# schema.data.gouv.fr (le plus significatif en premier).
-_STATUS_FIELDS = ("status", "schema_status", "maturity", "stability")
+SNAPSHOT_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "gpu_models.json")
+
+_MODEL_NAME = re.compile(r"^(cnig|GPU)_[A-Za-z0-9_]+$")
+_GITHUB_BLOB = re.compile(r"^https://github\.com/([^/]+)/([^/]+)/blob/(.+)$")
 
 
-def _is_json_schema_url(url: str) -> bool:
-    return bool(url) and url.strip().lower().endswith(".json")
+def normalize_model_url(value: str) -> str:
+    """Accepte un nom de modèle, une URL directe ou une page GitHub.
 
-
-def _pick_status(entry: dict) -> str:
-    for field in _STATUS_FIELDS:
-        value = (entry.get(field) or "").strip()
-        if value:
-            return value
-    return ""
-
-
-def _extract_versions(entry: dict, include_all: bool) -> list[str]:
-    versions = []
-    for version in entry.get("versions") or []:
-        url_v = (version.get("schema_url") or "").strip()
-        tag = (version.get("version") or "").strip()
-        if _is_json_schema_url(url_v) and tag:
-            versions.append(tag)
-    if not include_all and versions:
-        return [versions[-1]]
-    return versions
-
-
-def parse_schema_index(index: dict, type_filter: str | None = None, include_all_versions: bool = True) -> list[Referentiel]:
-    """Transforme l'index brut schema.data.gouv.fr en une liste de `Referentiel`.
-
-    Ne conserve que les entrées dont le schéma "courant" pointe vers un
-    fichier `.json` explicite (comportement du plugin d'origine, conservé
-    car l'API Validation attend un modèle JSON).
+    - `cnig_PLU_2024` devient l'URL publiée du modèle ;
+    - `https://github.com/…/blob/…` (page HTML) devient l'URL du fichier brut.
     """
-    referentiels: list[Referentiel] = []
-    for entry in index.get("schemas", []):
-        schema_type = (entry.get("schema_type") or "").strip()
-        if type_filter and schema_type != type_filter:
-            continue
-
-        url_doc = (entry.get("schema_url") or "").strip()
-        if not _is_json_schema_url(url_doc):
-            continue
-
-        referentiels.append(
-            Referentiel(
-                nom=(entry.get("name") or "").strip(),
-                titre=(entry.get("title") or "").strip(),
-                type=schema_type,
-                mandataire=(entry.get("contact") or "").strip(),
-                url_doc=url_doc,
-                versions=tuple(_extract_versions(entry, include_all_versions)),
-                statut=_pick_status(entry),
-            )
-        )
-
-    referentiels.sort(key=lambda r: ((r.titre or "").lower(), (r.nom or "").lower(), r.url_doc.lower()))
-    return referentiels
+    value = (value or "").strip()
+    if _MODEL_NAME.match(value):
+        return GPU_MODEL_URL_TEMPLATE.format(name=value)
+    match = _GITHUB_BLOB.match(value)
+    if match:
+        owner, repo, rest = match.groups()
+        return f"https://raw.githubusercontent.com/{owner}/{repo}/{rest}"
+    return value
 
 
-def fetch_schema_index(url: str = SCHEMA_DATA_GOUV_CATALOG_URL, timeout: int = 30) -> dict:
-    """Télécharge l'index JSON brut. Lève `ModelResolutionError` en cas d'échec."""
-    context = ssl.create_default_context()
+def family_of(name: str) -> str:
+    if name.startswith("GPU_"):
+        return "GpU"
+    parts = name.split("_")
+    return parts[1] if len(parts) > 1 else name
+
+
+def default_plugins(name: str) -> str:
+    """Les standards CNIG d'urbanisme doivent être validés avec le plugin CNIG."""
+    return "CNIG" if name.startswith("cnig_") else ""
+
+
+def gpu_referentiel(name: str) -> Referentiel:
+    return Referentiel(
+        nom=name,
+        titre=name.replace("cnig_", "CNIG ").replace("_", " "),
+        famille=family_of(name),
+        source="IGNF/validator-config-gpu",
+        plugins=default_plugins(name),
+        url_doc=GPU_MODEL_URL_TEMPLATE.format(name=name),
+    )
+
+
+def validator_referentiels() -> list[Referentiel]:
+    return [
+        Referentiel(nom=nom, titre=titre, famille=famille, source="IGNF/validator", url_doc=url)
+        for nom, titre, famille, url in VALIDATOR_MODELS
+    ]
+
+
+def snapshot_model_names() -> list[str]:
     try:
-        with urllib.request.urlopen(url, timeout=timeout, context=context) as response:
-            raw = response.read().decode("utf-8")
-        return json.loads(raw)
+        with open(SNAPSHOT_PATH, encoding="utf-8") as handle:
+            return list(json.load(handle)["models"])
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def builtin_referentiels(gpu_names: list[str] | None = None) -> list[Referentiel]:
+    """Modèles disponibles sans réseau. Le premier est l'exemple PCRS."""
+    names = snapshot_model_names() if gpu_names is None else gpu_names
+    return validator_referentiels() + [gpu_referentiel(name) for name in names]
+
+
+def parse_gpu_listing(listing: object) -> list[str]:
+    """Noms des modèles à partir de la réponse « contents » de l'API GitHub."""
+    if not isinstance(listing, list):
+        return []
+    names = [
+        str(entry.get("name"))
+        for entry in listing
+        if isinstance(entry, dict) and entry.get("type") == "dir" and _MODEL_NAME.match(str(entry.get("name") or ""))
+    ]
+    return sorted(names, key=str.lower)
+
+
+def fetch_gpu_model_names(url: str = GPU_MODELS_LISTING_URL, timeout: int = 30) -> list[str]:
+    """Liste à jour des modèles d'urbanisme (requête sans authentification)."""
+    request = urllib.request.Request(url, headers={"User-Agent": "gpf-validation-qgis"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            names = parse_gpu_listing(json.loads(response.read().decode("utf-8")))
     except Exception as exc:  # noqa: BLE001 - toutes les erreurs réseau/JSON sont converties
-        raise ModelResolutionError(f"Échec du téléchargement du catalogue ({url}) : {exc}") from exc
-
-
-def fetch_referentiels(
-    url: str = SCHEMA_DATA_GOUV_CATALOG_URL,
-    type_filter: str | None = None,
-    include_all_versions: bool = True,
-    timeout: int = 30,
-) -> list[Referentiel]:
-    """Point d'entrée haut niveau : télécharge puis parse le catalogue distant."""
-    return parse_schema_index(fetch_schema_index(url, timeout), type_filter, include_all_versions)
-
-
-def builtin_referentiels() -> list[Referentiel]:
-    """Référentiel(s) embarqué(s), disponible(s) sans accès réseau."""
-    return [Referentiel(nom=nom, titre=nom, url_doc=url, versions=("2.0",), statut="intégré") for nom, url in BUILTIN_REFERENTIELS]
+        raise ModelResolutionError(f"Échec du téléchargement de la liste des modèles ({url}) : {exc}") from exc
+    if not names:
+        raise ModelResolutionError(f"Aucun modèle trouvé à l'adresse {url}.")
+    return names
 
 
 def write_csv(path: str, referentiels: list[Referentiel]) -> int:
-    """Écrit le catalogue au format CSV (nom,titre,type,mandataire,url_doc,versions,statut).
-
-    Retourne le nombre de lignes écrites.
-    """
+    """Écrit le catalogue au format CSV et retourne le nombre de lignes."""
     with open(path, "w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["nom", "titre", "type", "mandataire", "url_doc", "versions", "statut"])
+        writer.writerow(["nom", "titre", "famille", "source", "plugins", "url_doc"])
         for referentiel in referentiels:
             writer.writerow(referentiel.to_row())
     return len(referentiels)

@@ -9,26 +9,56 @@ PLUGIN_NAMESPACE = "gpf_validation"
 #: URL par défaut de l'API Validation de la Géoplateforme.
 DEFAULT_API_BASE = "https://data.geopf.fr/validation/api"
 
-#: Index des schémas publié par schema.data.gouv.fr. C'est la source
-#: officielle des "référentiels" (modèles de validation) proposés dans le
-#: catalogue du plugin.
-SCHEMA_DATA_GOUV_CATALOG_URL = "https://schema.data.gouv.fr/schemas/schemas.json"
+#: Documentation en ligne du plugin.
+DOCUMENTATION_URL = "https://ignf-xavier.github.io/qgis_gpf_validation/"
 
-#: Référentiel(s) fourni(s) "en dur" pour permettre un premier essai sans
-#: dépendre de la disponibilité du catalogue distant.
-BUILTIN_REFERENTIELS = (
+#: Modèles de validation des documents d'urbanisme (CNIG / GpU), désignés
+#: par le guide officiel du service de validation.
+GPU_MODEL_URL_TEMPLATE = "https://ignf.github.io/validator-config-gpu/config/{name}/files.json"
+GPU_MODELS_LISTING_URL = "https://api.github.com/repos/IGNF/validator-config-gpu/contents/config"
+GPU_MODELS_BROWSER_URL = "https://ignf.github.io/validator-config-gpu/"
+
+#: Autres standards publiés par IGNF/validator : (nom, titre, famille, URL).
+VALIDATOR_MODELS = (
     (
+        "CNIG_PCRS_v2.0",
         "CNIG PCRS v2.0",
-        "https://ignf.github.io/validator/validator-core/src/test/resources/"
-        "config-json/CNIG_PCRS_v2.0/document.json",
+        "PCRS",
+        "https://ignf.github.io/validator/validator-core/src/test/resources/config-json/CNIG_PCRS_v2.0/document.json",
+    ),
+    (
+        "cnig_PPR_2023",
+        "CNIG PPR 2023",
+        "PPR",
+        "https://ignf.github.io/validator/validator-core/src/test/resources/config-json/cnig_PPR_2023/document.json",
     ),
 )
 
-#: Statuts possibles d'une validation, dans l'ordre du cycle de vie.
-VALIDATION_STATUSES = ("CREATED", "PROGRESS", "SUCCESS", "FAILURE", "ABORTED")
+#: Statuts d'une validation (l'API les attend en majuscules dans les filtres
+#: et les renvoie en minuscules dans les réponses).
+VALIDATION_STATUSES = ("CREATED", "PROGRESS", "SUCCESS", "FAILURE", "DELETED")
 
-#: Types de schémas exposés par schema.data.gouv.fr.
-SCHEMA_TYPES = ("tableschema", "jsonschema", "datapackage")
+STATUS_LABELS = {
+    "CREATED": "Créée",
+    "PROGRESS": "En cours",
+    "SUCCESS": "Terminée",
+    "FAILURE": "Échec du traitement",
+    "DELETED": "Supprimée",
+}
+
+#: Niveaux des messages renvoyés par le validateur, du plus au moins grave.
+ISSUE_LEVELS = ("FATAL", "ERROR", "WARNING", "INFO", "DEBUG")
+
+#: Nombre maximal de validations par page accepté par l'API.
+LIST_MAX_LIMIT = 50
+
+#: Formats d'archive acceptés par l'API et type MIME associé.
+ARCHIVE_TYPES = {
+    ".zip": "application/zip",
+    ".7z": "application/x-7z-compressed",
+    ".tar": "application/x-tar",
+    ".tar.gz": "application/gzip",
+}
 
 #: Clés utilisées pour la persistance QgsSettings (préfixées par le namespace).
 SETTINGS_KEY_API_BASE = f"{PLUGIN_NAMESPACE}/api_base"
@@ -38,6 +68,7 @@ SETTINGS_KEY_CUSTOM_CATALOG = f"{PLUGIN_NAMESPACE}/custom_catalog"
 
 #: Rétention par défaut (jours) demandée à l'API lors d'un envoi.
 DEFAULT_RETENTION_DAYS = 15
+MAX_RETENTION_DAYS = 30
 DEFAULT_MAX_ERRORS = 30
 DEFAULT_ENCODING = "UTF-8"
 DEFAULT_SRS = "EPSG:2154"

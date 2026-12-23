@@ -3,9 +3,7 @@
 `GpfAlgorithmBase` factorise le groupe Processing et la construction du
 client API (authentification comprise). `UploadValidateAlgorithmBase`
 factorise en plus tout le flux « téléverser + démarrer une validation »,
-commun aux trois algorithmes d'envoi (couche, ZIP, fichier vecteur) : dans
-le plugin d'origine, ce flux était recopié presque à l'identique dans
-trois fichiers de ~250 lignes chacun.
+commun aux trois algorithmes d'envoi (couche, archive, fichier vecteur).
 """
 
 from __future__ import annotations
@@ -29,9 +27,10 @@ from ...core.constants import (
     DEFAULT_MAX_ERRORS,
     DEFAULT_RETENTION_DAYS,
     DEFAULT_SRS,
+    MAX_RETENTION_DAYS,
 )
 from ...core.exceptions import GpfValidationError
-from ...core.referentiel_catalog import builtin_referentiels
+from ...core.referentiel_catalog import builtin_referentiels, default_plugins, normalize_model_url
 from ...core.settings import PluginSettings
 from ...core.urls import parse_plugins_field
 
@@ -43,6 +42,7 @@ class GpfAlgorithmBase(QgsProcessingAlgorithm):
     """Regroupe le groupe Processing commun et la construction du client API."""
 
     AUTH_CONFIG = "AUTH_CONFIG"
+    VALIDATION_ID = "VALIDATION_ID"
 
     def group(self):
         return GROUP_VALIDATOR
@@ -54,6 +54,15 @@ class GpfAlgorithmBase(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterAuthConfig(self.AUTH_CONFIG, "Authentification (authcfg)", optional=False)
         )
+
+    def add_validation_id_parameter(self) -> None:
+        self.addParameter(QgsProcessingParameterString(self.VALIDATION_ID, "validationID"))
+
+    def validation_id(self, parameters, context) -> str:
+        value = self.parameterAsString(parameters, self.VALIDATION_ID, context).strip()
+        if not value:
+            raise QgsProcessingException("validationID manquant.")
+        return value
 
     def build_client(self, parameters, context) -> ValidationApiClient:
         authcfg = self.parameterAsString(parameters, self.AUTH_CONFIG, context).strip()
@@ -70,10 +79,8 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
     """Base commune aux algorithmes « téléverser + valider ».
 
     Les sous-classes n'implémentent que deux points d'extension :
-    - `_init_source_parameter` : ajoute le paramètre décrivant la source
-      (couche, chemin de ZIP, chemin de fichier vecteur...) ;
-    - `_resolve_zip_path` : produit le chemin d'un ZIP prêt à l'envoi,
-      à partir des `parameters` fournis par l'utilisateur.
+    - `_init_source_parameter` : ajoute le paramètre décrivant la source ;
+    - `_resolve_zip_path` : produit le chemin d'une archive prête à l'envoi.
     """
 
     RETENTION = "RETENTION"
@@ -90,15 +97,16 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
     OUT_UPLOAD_JSON = "OUT_UPLOAD_JSON"
     OUT_START_JSON = "OUT_START_JSON"
 
-    _MODEL_SOURCE_OPTIONS = ("Référentiel intégré (exemple)", "URL de référentiel JSON")
+    _MODEL_SOURCE_OPTIONS = ("Exemple : CNIG PCRS v2.0", "Modèle saisi ci-dessous (nom ou URL)")
 
     def initAlgorithm(self, config=None):
         self._init_source_parameter(config)
+        integer = QgsProcessingParameterNumber.Type.Integer
 
         self.addParameter(
             QgsProcessingParameterNumber(
-                self.RETENTION, "Rétention (jours)", QgsProcessingParameterNumber.Integer,
-                defaultValue=DEFAULT_RETENTION_DAYS, minValue=1, maxValue=30,
+                self.RETENTION, "Rétention (jours)", integer,
+                defaultValue=DEFAULT_RETENTION_DAYS, minValue=1, maxValue=MAX_RETENTION_DAYS,
             )
         )
         self.addParameter(
@@ -108,29 +116,30 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
         )
         self.addParameter(
             QgsProcessingParameterString(
-                self.MODEL_URL, "URL du référentiel JSON (si sélectionné ci-dessus)", optional=True
+                self.MODEL_URL, "Nom de modèle (ex. cnig_PLU_2024) ou URL du JSON", optional=True
             )
         )
-        self.addParameter(QgsProcessingParameterString(self.SRS, "SRS", defaultValue=DEFAULT_SRS))
+        self.addParameter(QgsProcessingParameterString(self.SRS, "SRS des données", defaultValue=DEFAULT_SRS))
         self.addParameter(
             QgsProcessingParameterNumber(
-                self.MAX_ERRORS, "max-errors", QgsProcessingParameterNumber.Integer,
-                defaultValue=DEFAULT_MAX_ERRORS, minValue=0,
+                self.MAX_ERRORS, "Nombre maximal d'erreurs", integer, defaultValue=DEFAULT_MAX_ERRORS, minValue=0
             )
         )
-        self.addParameter(QgsProcessingParameterBoolean(self.NORMALIZE, "normalize", defaultValue=True))
+        self.addParameter(
+            QgsProcessingParameterBoolean(self.NORMALIZE, "Produire aussi la donnée normalisée", defaultValue=True)
+        )
         self.addParameter(
             QgsProcessingParameterString(
-                self.PLUGINS, "plugins (séparés par des virgules)", defaultValue="", optional=True
+                self.PLUGINS, "Plugins (vide : CNIG pour les modèles CNIG d'urbanisme)", defaultValue="", optional=True
             )
         )
-        self.addParameter(QgsProcessingParameterString(self.ENCODING, "encoding", defaultValue=DEFAULT_ENCODING))
-        self.addParameter(QgsProcessingParameterString(self.EXTRA, "extra (JSON libre, optionnel)", optional=True))
+        self.addParameter(QgsProcessingParameterString(self.ENCODING, "Encodage", defaultValue=DEFAULT_ENCODING))
+        self.addParameter(QgsProcessingParameterString(self.EXTRA, "extra (objet JSON, facultatif)", optional=True))
         self.add_auth_config_parameter()
 
         self.addOutput(QgsProcessingOutputString(self.OUT_VALIDATION_ID, "validationID"))
-        self.addOutput(QgsProcessingOutputString(self.OUT_UPLOAD_JSON, "Réponse upload (JSON)"))
-        self.addOutput(QgsProcessingOutputString(self.OUT_START_JSON, "Réponse démarrage (JSON)"))
+        self.addOutput(QgsProcessingOutputString(self.OUT_UPLOAD_JSON, "Réponse au téléversement (JSON)"))
+        self.addOutput(QgsProcessingOutputString(self.OUT_START_JSON, "Réponse au lancement (JSON)"))
 
     # --- Points d'extension pour les sous-classes -------------------------
     def _init_source_parameter(self, config) -> None:
@@ -143,37 +152,38 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
         """Optionnel : supprimer un fichier temporaire créé par `_resolve_zip_path`."""
 
     # --- Flux commun --------------------------------------------------
+    def _model(self, parameters, context) -> tuple:
+        """(URL du modèle, plugins par défaut de ce modèle)."""
+        if self.parameterAsEnum(parameters, self.MODEL_SOURCE, context) == 0:
+            referentiel = builtin_referentiels([])[0]
+            return referentiel.url_doc, referentiel.plugins
+        value = self.parameterAsString(parameters, self.MODEL_URL, context).strip()
+        if not value:
+            raise QgsProcessingException("Renseignez le nom ou l'URL du modèle.")
+        url = normalize_model_url(value)
+        is_gpu = "/validator-config-gpu/config/" in url
+        return url, default_plugins(url.rstrip("/").split("/")[-2]) if is_gpu else ""
+
     def processAlgorithm(self, parameters, context, feedback):
         client = self.build_client(parameters, context)
-        zip_path = self._resolve_zip_path(parameters, context, feedback)
+        model_url, model_plugins = self._model(parameters, context)
+        plugins = parse_plugins_field(self.parameterAsString(parameters, self.PLUGINS, context) or model_plugins)
 
-        model_source = self.parameterAsEnum(parameters, self.MODEL_SOURCE, context)
-        if model_source == 0:
-            model_url = builtin_referentiels()[0].url_doc
-        else:
-            model_url = self.parameterAsString(parameters, self.MODEL_URL, context).strip()
-        if not model_url:
-            raise QgsProcessingException(
-                "URL de référentiel manquante : choisissez « URL de référentiel JSON » et renseignez-la."
-            )
-
-        plugins = parse_plugins_field(self.parameterAsString(parameters, self.PLUGINS, context))
-
-        extra: dict = {}
         extra_raw = self.parameterAsString(parameters, self.EXTRA, context).strip()
-        if extra_raw:
-            try:
-                extra = json.loads(extra_raw)
-            except json.JSONDecodeError as exc:
-                feedback.reportError(f"Champ « extra » ignoré (JSON invalide) : {exc}")
+        try:
+            extra = json.loads(extra_raw) if extra_raw else {}
+        except ValueError as exc:
+            raise QgsProcessingException(f"Champ « extra » : JSON invalide ({exc}).") from exc
 
         def _on_progress(sent: int, total: int) -> None:
             if total > 0:
                 feedback.setProgress(int(max(0, min(100, sent * 100 / total))))
 
+        zip_path = ""
         try:
+            zip_path = self._resolve_zip_path(parameters, context, feedback)
             result = client.upload_and_start(
-                zip_path=zip_path,
+                archive_path=zip_path,
                 model_url=model_url,
                 retention_days=self.parameterAsInt(parameters, self.RETENTION, context),
                 srs=self.parameterAsString(parameters, self.SRS, context).strip(),
@@ -190,7 +200,7 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
         finally:
             self._cleanup(zip_path)
 
-        feedback.pushInfo(f"Validation démarrée : validationID={result.validation_id}")
+        feedback.pushInfo(f"Validation lancée : validationID={result.validation_id}")
 
         return {
             self.OUT_VALIDATION_ID: result.validation_id,

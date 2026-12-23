@@ -1,4 +1,4 @@
-"""Algorithmes : téléverser une archive ZIP ou un fichier vecteur, puis valider."""
+"""Algorithmes : téléverser une archive ou un fichier vecteur, puis valider."""
 
 from __future__ import annotations
 
@@ -7,11 +7,12 @@ import os
 from qgis.core import QgsProcessingException, QgsProcessingParameterFile
 
 from ...core.export import cleanup_temp_zip, vector_file_to_gpkg_zip
+from ...core.files import is_archive
 from .base import UploadValidateAlgorithmBase
 
 
 class UploadValidateFromZip(UploadValidateAlgorithmBase):
-    """Téléverse un ZIP déjà prêt (contenant un GeoPackage ou un shapefile)."""
+    """Téléverse une archive déjà prête."""
 
     ZIP_FILE = "ZIP_FILE"
 
@@ -19,30 +20,35 @@ class UploadValidateFromZip(UploadValidateAlgorithmBase):
         return "geopf_upload_validate_from_zip"
 
     def displayName(self):
-        return "Géoplateforme – Téléverser et valider (archive ZIP)"
+        return "Géoplateforme – Téléverser et valider (archive)"
 
     def shortHelpString(self):
-        return "Téléverse une archive ZIP existante vers l'API Validation puis lance la validation."
+        return (
+            "Téléverse une archive existante (.zip, .7z, .tar, .tar.gz) vers l'API Validation puis lance "
+            "la validation. C'est la voie à suivre pour un document complet (plusieurs tables et pièces)."
+        )
 
     def createInstance(self):
         return UploadValidateFromZip()
 
     def _init_source_parameter(self, config):
-        self.addParameter(QgsProcessingParameterFile(self.ZIP_FILE, "Archive ZIP à valider", extension="zip"))
+        self.addParameter(
+            QgsProcessingParameterFile(
+                self.ZIP_FILE, "Archive à valider", fileFilter="Archives (*.zip *.7z *.tar *.tar.gz)"
+            )
+        )
 
     def _resolve_zip_path(self, parameters, context, feedback):
-        zip_path = self.parameterAsFile(parameters, self.ZIP_FILE, context)
-        if not zip_path or not os.path.exists(zip_path):
-            raise QgsProcessingException("Archive ZIP introuvable.")
-        return zip_path
-
-    def _cleanup(self, zip_path):
-        # Fichier fourni directement par l'utilisateur : on ne le supprime jamais.
-        pass
+        path = self.parameterAsFile(parameters, self.ZIP_FILE, context)
+        if not path or not os.path.isfile(path):
+            raise QgsProcessingException("Archive introuvable.")
+        if not is_archive(path):
+            raise QgsProcessingException("Format non accepté : .zip, .7z, .tar ou .tar.gz attendu.")
+        return path
 
 
 class UploadValidateFromVectorFile(UploadValidateAlgorithmBase):
-    """Convertit un fichier vecteur OGR (shapefile, GeoJSON...) en GeoPackage puis l'envoie."""
+    """Compresse un fichier vecteur (converti en GeoPackage si besoin) puis l'envoie."""
 
     VECTOR_FILE = "VECTOR_FILE"
 
@@ -54,8 +60,8 @@ class UploadValidateFromVectorFile(UploadValidateAlgorithmBase):
 
     def shortHelpString(self):
         return (
-            "Convertit un fichier vecteur lisible par OGR (shapefile, GeoJSON...) en "
-            "GeoPackage, le téléverse, puis lance la validation."
+            "Envoie un GeoPackage tel quel (toutes ses tables), ou convertit en GeoPackage un fichier "
+            "vecteur lisible par OGR (shapefile, GeoJSON...), puis lance la validation."
         )
 
     def createInstance(self):
@@ -66,9 +72,9 @@ class UploadValidateFromVectorFile(UploadValidateAlgorithmBase):
 
     def _resolve_zip_path(self, parameters, context, feedback):
         vector_path = self.parameterAsFile(parameters, self.VECTOR_FILE, context)
-        if not vector_path or not os.path.exists(vector_path):
+        if not vector_path or not os.path.isfile(vector_path):
             raise QgsProcessingException("Fichier vecteur introuvable.")
-        feedback.pushInfo(f"Conversion de « {os.path.basename(vector_path)} » en GeoPackage…")
+        feedback.pushInfo(f"Préparation de « {os.path.basename(vector_path)} »…")
         return vector_file_to_gpkg_zip(vector_path)
 
     def _cleanup(self, zip_path):

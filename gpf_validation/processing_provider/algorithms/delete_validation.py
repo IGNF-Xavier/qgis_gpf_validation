@@ -1,4 +1,4 @@
-"""Algorithme : supprimer les données (source/normalisé) d'une validation."""
+"""Algorithme : supprimer une validation et ses ressources."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from qgis.core import (
     QgsProcessingException,
     QgsProcessingOutputString,
     QgsProcessingParameterBoolean,
-    QgsProcessingParameterString,
 )
 
 from ...core.exceptions import GpfValidationError
@@ -15,7 +14,6 @@ from .base import GpfAlgorithmBase
 
 
 class DeleteValidationDataAlgorithm(GpfAlgorithmBase):
-    VALIDATION_ID = "VALIDATION_ID"
     CONFIRM_DELETE = "CONFIRM_DELETE"
     REQUIRE_OAUTH2 = "REQUIRE_OAUTH2"
     OUT_MESSAGE = "OUT_MESSAGE"
@@ -24,20 +22,19 @@ class DeleteValidationDataAlgorithm(GpfAlgorithmBase):
         return "geopf_delete_validation_data"
 
     def displayName(self):
-        return "Géoplateforme – Supprimer les données d'une validation"
+        return "Géoplateforme – Supprimer une validation"
 
     def shortHelpString(self):
         return (
-            "Supprime côté serveur les fichiers source et normalisé d'une validation "
-            "(DELETE /validations/{id}). La validation et son rapport (results.csv) "
-            "restent consultables : comportement documenté de l'API."
+            "Supprime une validation (DELETE /validations/{id}). Elle passe au statut « deleted » et toutes "
+            "ses ressources (données, rapport, logs) sont effacées de la plateforme. Action définitive."
         )
 
     def createInstance(self):
         return DeleteValidationDataAlgorithm()
 
     def initAlgorithm(self, config=None):
-        self.addParameter(QgsProcessingParameterString(self.VALIDATION_ID, "validationID"))
+        self.add_validation_id_parameter()
         self.addParameter(
             QgsProcessingParameterBoolean(self.CONFIRM_DELETE, "Je confirme la suppression côté serveur", defaultValue=False)
         )
@@ -48,9 +45,7 @@ class DeleteValidationDataAlgorithm(GpfAlgorithmBase):
         self.addOutput(QgsProcessingOutputString(self.OUT_MESSAGE, "Message"))
 
     def processAlgorithm(self, parameters, context, feedback):
-        validation_id = self.parameterAsString(parameters, self.VALIDATION_ID, context).strip()
-        if not validation_id:
-            raise QgsProcessingException("validationID manquant.")
+        validation_id = self.validation_id(parameters, context)
         if not self.parameterAsBool(parameters, self.CONFIRM_DELETE, context):
             raise QgsProcessingException("Suppression annulée : la case de confirmation n'est pas cochée.")
 
@@ -64,10 +59,10 @@ class DeleteValidationDataAlgorithm(GpfAlgorithmBase):
 
         client = self.build_client(parameters, context)
         try:
-            client.delete_validation_data(validation_id)
+            client.delete_validation(validation_id)
         except GpfValidationError as exc:
             raise QgsProcessingException(str(exc)) from exc
 
-        message = f"Données supprimées pour {validation_id} (source et normalisé). Le rapport reste accessible."
+        message = f"Validation {validation_id} supprimée, ainsi que ses ressources."
         feedback.pushInfo(message)
         return {self.OUT_MESSAGE: message}

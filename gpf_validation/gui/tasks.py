@@ -1,16 +1,8 @@
 """Exécution asynchrone des appels à l'API depuis l'interface graphique.
 
-Le plugin d'origine exécutait `processing.run(...)` directement dans le
-thread GUI, avec ce commentaire explicite : « EXÉCUTION DES ALGOS DANS LE
-THREAD GUI (pas de QgsTask) pour éviter les crashs Qt/Windows ». En
-pratique cela gèle l'interface pendant tout le téléversement (l'utilisateur
-ne peut plus rien faire d'autre dans QGIS).
-
-`QgsTask` est le mécanisme documenté par QGIS pour ce cas précis : le
-travail s'exécute dans un thread dédié géré par
-`QgsApplication.taskManager()`, et seul le callback `on_finished` doit
-revenir toucher aux widgets — ce que `QgsTask.fromFunction` garantit en
-l'exécutant sur le thread GUI.
+`QgsTask` est le mécanisme documenté par QGIS pour ce cas : le travail
+s'exécute dans un thread géré par `QgsApplication.taskManager()`, et seul le
+callback `on_finished` revient toucher aux widgets, sur le thread GUI.
 
 Référence :
 https://docs.qgis.org/latest/en/docs/pyqgis_developer_cookbook/tasks.html
@@ -23,6 +15,10 @@ from typing import Callable
 from qgis.core import QgsApplication, QgsTask
 
 WorkFunction = Callable[[Callable[[], bool], Callable[[float], None]], object]
+
+# Le gestionnaire de tâches ne garde pas l'objet Python : sans référence, il
+# peut être ramassé avant que `on_finished` ne soit appelé.
+_running: set = set()
 
 
 def run_in_background(
@@ -37,17 +33,21 @@ def run_in_background(
     `on_success`/`on_error`/`on_progress` sont rappelés sur le thread GUI :
     il est donc sûr d'y manipuler des widgets Qt.
     """
+    holder: list = []
 
     def _run(task: QgsTask):
         return work(task.isCanceled, task.setProgress)
 
     def _finished(exception: BaseException | None, result: object = None) -> None:
+        _running.discard(holder[0])
         if exception is None:
             on_success(result)
         else:
             on_error(exception)
 
     task = QgsTask.fromFunction(description, _run, on_finished=_finished)
+    holder.append(task)
+    _running.add(task)
     if on_progress is not None:
         task.progressChanged.connect(on_progress)
     QgsApplication.taskManager().addTask(task)

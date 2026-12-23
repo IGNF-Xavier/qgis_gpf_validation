@@ -19,8 +19,9 @@ class UploadValidateFromLayer(UploadValidateAlgorithmBase):
 
     def shortHelpString(self):
         return (
-            "Exporte une couche vecteur du projet QGIS au format GeoPackage, "
-            "la téléverse vers l'API Validation, puis lance la validation."
+            "Exporte une couche vecteur du projet en GeoPackage (la table porte le nom de la couche), "
+            "la téléverse vers l'API Validation puis lance la validation. La couche est envoyée dans "
+            "son système de coordonnées d'origine : le paramètre SRS doit lui correspondre."
         )
 
     def createInstance(self):
@@ -31,7 +32,11 @@ class UploadValidateFromLayer(UploadValidateAlgorithmBase):
 
     def _resolve_zip_path(self, parameters, context, feedback):
         layer = self.parameterAsVectorLayer(parameters, self.LAYER, context)
-        feedback.pushInfo(f"Export de la couche « {layer.name() if layer else '?'} » en GeoPackage…")
+        if layer is not None:
+            feedback.pushInfo(f"Export de la couche « {layer.name()} » en GeoPackage…")
+            srs = self.parameterAsString(parameters, self.SRS, context).strip().upper()
+            if layer.crs().authid().upper() != srs:
+                feedback.pushWarning(f"La couche est en {layer.crs().authid()} mais le SRS annoncé est {srs}.")
         return layer_to_gpkg_zip(layer)
 
     def _cleanup(self, zip_path):

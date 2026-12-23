@@ -15,10 +15,12 @@ import os
 from qgis.core import QgsProcessingProvider
 from qgis.PyQt.QtGui import QIcon
 
+from .algorithms.abort_validation import AbortValidationAlgorithm
 from .algorithms.delete_validation import DeleteValidationDataAlgorithm
 from .algorithms.download_logs import DownloadValidationLogsAlgorithm
 from .algorithms.download_outputs import DownloadValidationOutputsAlgorithm
 from .algorithms.fetch_referentiels_catalog import FetchReferentielsCatalogAlgorithm
+from .algorithms.get_validation import GetValidationAlgorithm
 from .algorithms.list_validations import ListValidationsAlgorithm
 from .algorithms.upload_validate_file import UploadValidateFromVectorFile, UploadValidateFromZip
 from .algorithms.upload_validate_layer import UploadValidateFromLayer
@@ -31,8 +33,10 @@ _ALGORITHM_CLASSES = (
     UploadValidateFromZip,
     UploadValidateFromVectorFile,
     ListValidationsAlgorithm,
+    GetValidationAlgorithm,
     DownloadValidationOutputsAlgorithm,
     DownloadValidationLogsAlgorithm,
+    AbortValidationAlgorithm,
     DeleteValidationDataAlgorithm,
     FetchReferentielsCatalogAlgorithm,
 )
