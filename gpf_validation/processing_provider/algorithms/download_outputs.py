@@ -84,32 +84,34 @@ class DownloadValidationOutputsAlgorithm(GpfAlgorithmBase):
                     "n'existent que lorsque le statut est SUCCESS."
                 )
 
+            failures = []
+
+            def save(label, parameter, download):
+                path = self.parameterAsFileOutput(parameters, parameter, context)
+                if not path:
+                    raise QgsProcessingException(f"Chemin de destination manquant : {label}.")
+                try:
+                    content = download(validation_id)
+                except GpfValidationError as exc:
+                    failures.append(f"{label} : {exc}")
+                    feedback.reportError(failures[-1])
+                    return ""
+                with open(path, "wb") as handle:
+                    handle.write(content)
+                feedback.pushInfo(f"Enregistré ({label}) : {path}")
+                return path
+
             if want_report:
-                report_path = self.parameterAsFileOutput(parameters, self.SAVE_REPORT_CSV, context)
-                if not report_path:
-                    raise QgsProcessingException("Chemin de destination du rapport manquant.")
-                with open(report_path, "wb") as handle:
-                    handle.write(client.download_results_csv(validation_id))
-                feedback.pushInfo(f"Rapport enregistré : {report_path}")
-
+                report_path = save("rapport", self.SAVE_REPORT_CSV, client.download_results_csv)
             if want_source:
-                source_path = self.parameterAsFileOutput(parameters, self.SAVE_SOURCE_FILE, context)
-                if not source_path:
-                    raise QgsProcessingException("Chemin de destination de la source manquant.")
-                with open(source_path, "wb") as handle:
-                    handle.write(client.download_source_file(validation_id))
-                feedback.pushInfo(f"Source enregistrée : {source_path}")
-
+                source_path = save("source", self.SAVE_SOURCE_FILE, client.download_source_file)
             if want_normalized:
                 if not summary.normalize:
                     feedback.reportError("normalize=false pour cette validation : aucun fichier normalisé disponible.")
                 else:
-                    normalized_path = self.parameterAsFileOutput(parameters, self.SAVE_NORMALIZED_FILE, context)
-                    if not normalized_path:
-                        raise QgsProcessingException("Chemin de destination du normalisé manquant.")
-                    with open(normalized_path, "wb") as handle:
-                        handle.write(client.download_normalized_file(validation_id))
-                    feedback.pushInfo(f"Fichier normalisé enregistré : {normalized_path}")
+                    normalized_path = save("normalisé", self.SAVE_NORMALIZED_FILE, client.download_normalized_file)
+            if failures:
+                raise ValidationPolicyError(" ; ".join(failures))
 
         except GpfValidationError as exc:
             raise QgsProcessingException(str(exc)) from exc

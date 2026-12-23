@@ -8,7 +8,8 @@ les données normalisées et les logs.
 
 ## En bref
 
-- Envoi de couches du projet, de fichiers vecteur ou d'archives (`.zip`, `.7z`, `.tar`, `.tar.gz`).
+- Envoi de couches du projet, de fichiers vecteur (en GML, GeoPackage ou Shapefile zippé) ou
+  d'archives (`.zip`, `.7z`, `.tar`, `.tar.gz`).
 - Référentiels : modèles CNIG d'urbanisme ([validator-config-gpu](https://github.com/IGNF/validator-config-gpu)),
   PCRS et PPR ([validator](https://github.com/IGNF/validator)), et les vôtres.
 - Suivi, détail des messages, annulation et suppression.

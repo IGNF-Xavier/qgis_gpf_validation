@@ -22,7 +22,7 @@ changelog=Version 1.1.0 :
     - Mise à jour pour l'API Validation actuelle (route normalisée, plugins, rétention, logs, statuts).
     - Correction majeure : aucune requête n'aboutissait sous QGIS 4.
     - Correction : le jeton n'est plus envoyé à l'hébergeur des modèles.
-    - Annulation, détail des messages d'erreur, archives 7z et tar.
+    - Annulation, détail des messages d'erreur, archives 7z et tar, format d'envoi au choix.
     - Référentiels : modèles CNIG et PCRS publiés par IGNF.
     - Documentation : https://ignf-xavier.github.io/qgis_gpf_validation/
     Version 1.0.1 :

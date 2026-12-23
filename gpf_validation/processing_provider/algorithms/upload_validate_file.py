@@ -6,7 +6,7 @@ import os
 
 from qgis.core import QgsProcessingException, QgsProcessingParameterFile
 
-from ...core.export import cleanup_temp_zip, vector_file_to_gpkg_zip
+from ...core.export import cleanup_temp_zip, vector_file_to_zip
 from ...core.files import is_archive
 from .base import UploadValidateAlgorithmBase
 
@@ -48,7 +48,7 @@ class UploadValidateFromZip(UploadValidateAlgorithmBase):
 
 
 class UploadValidateFromVectorFile(UploadValidateAlgorithmBase):
-    """Compresse un fichier vecteur (converti en GeoPackage si besoin) puis l'envoie."""
+    """Compresse un fichier vecteur (converti si besoin) puis l'envoie."""
 
     VECTOR_FILE = "VECTOR_FILE"
 
@@ -60,8 +60,8 @@ class UploadValidateFromVectorFile(UploadValidateAlgorithmBase):
 
     def shortHelpString(self):
         return (
-            "Envoie un GeoPackage tel quel (toutes ses tables), ou convertit en GeoPackage un fichier "
-            "vecteur lisible par OGR (shapefile, GeoJSON...), puis lance la validation."
+            "Convertit au format d'envoi (GML par défaut) un fichier vecteur lisible par OGR, avec toutes "
+            "ses tables, puis lance la validation. Un fichier déjà au format choisi est envoyé tel quel."
         )
 
     def createInstance(self):
@@ -69,13 +69,14 @@ class UploadValidateFromVectorFile(UploadValidateAlgorithmBase):
 
     def _init_source_parameter(self, config):
         self.addParameter(QgsProcessingParameterFile(self.VECTOR_FILE, "Fichier vecteur (OGR)"))
+        self.add_format_parameter()
 
     def _resolve_zip_path(self, parameters, context, feedback):
         vector_path = self.parameterAsFile(parameters, self.VECTOR_FILE, context)
         if not vector_path or not os.path.isfile(vector_path):
             raise QgsProcessingException("Fichier vecteur introuvable.")
         feedback.pushInfo(f"Préparation de « {os.path.basename(vector_path)} »…")
-        return vector_file_to_gpkg_zip(vector_path)
+        return vector_file_to_zip(vector_path, self.export_format(parameters, context))
 
     def _cleanup(self, zip_path):
         cleanup_temp_zip(zip_path)

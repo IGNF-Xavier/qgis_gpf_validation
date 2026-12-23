@@ -27,6 +27,7 @@ from ...core.constants import (
     DEFAULT_MAX_ERRORS,
     DEFAULT_RETENTION_DAYS,
     DEFAULT_SRS,
+    EXPORT_FORMATS,
     MAX_RETENTION_DAYS,
 )
 from ...core.exceptions import GpfValidationError
@@ -92,6 +93,7 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
     PLUGINS = "PLUGINS"
     ENCODING = "ENCODING"
     EXTRA = "EXTRA"
+    FORMAT = "FORMAT"
 
     OUT_VALIDATION_ID = "OUT_VALIDATION_ID"
     OUT_UPLOAD_JSON = "OUT_UPLOAD_JSON"
@@ -147,6 +149,14 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
 
     def _resolve_zip_path(self, parameters, context, feedback) -> str:
         raise NotImplementedError
+
+    def add_format_parameter(self) -> None:
+        self.addParameter(
+            QgsProcessingParameterEnum(self.FORMAT, "Format d'envoi", options=list(EXPORT_FORMATS), defaultValue=0)
+        )
+
+    def export_format(self, parameters, context) -> str:
+        return list(EXPORT_FORMATS)[self.parameterAsEnum(parameters, self.FORMAT, context)]
 
     def _cleanup(self, zip_path: str) -> None:
         """Optionnel : supprimer un fichier temporaire créé par `_resolve_zip_path`."""

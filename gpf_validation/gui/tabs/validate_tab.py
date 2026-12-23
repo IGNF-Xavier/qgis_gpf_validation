@@ -41,10 +41,11 @@ from ...core.constants import (
     DEFAULT_MAX_ERRORS,
     DEFAULT_RETENTION_DAYS,
     DEFAULT_SRS,
+    EXPORT_FORMATS,
     MAX_RETENTION_DAYS,
 )
 from ...core.exceptions import GpfValidationError
-from ...core.export import cleanup_temp_zip, layer_to_gpkg_zip, prepare_archive
+from ...core.export import cleanup_temp_zip, layer_to_zip, prepare_archive
 from ...core.models import Referentiel
 from ...core.settings import PluginSettings
 from ...core.urls import parse_plugins_field
@@ -74,11 +75,19 @@ class ValidateTab(QWidget):
         self.source_combo.currentIndexChanged.connect(self._on_source_changed)
         source_grid.addWidget(self.source_combo, 0, 1)
         source_grid.setColumnStretch(1, 1)
+        source_grid.addWidget(QLabel("Envoyer en :"), 0, 2)
+        self.format_combo = QComboBox()
+        self.format_combo.addItems(list(EXPORT_FORMATS))
+        self.format_combo.setToolTip(
+            "Format des couches et fichiers vecteur envoyés (archive zip). Les archives sont envoyées telles quelles.\n"
+            "Le PCRS n'accepte que GML et GeoPackage."
+        )
+        source_grid.addWidget(self.format_combo, 0, 3)
 
         self.items_list = QListWidget()
         self.items_list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.items_list.setMaximumHeight(130)
-        source_grid.addWidget(self.items_list, 1, 0, 1, 2)
+        source_grid.addWidget(self.items_list, 1, 0, 1, 4)
 
         files_row = QHBoxLayout()
         self.add_files_btn = QPushButton("Ajouter des fichiers…")
@@ -88,7 +97,7 @@ class ValidateTab(QWidget):
         files_row.addWidget(self.add_files_btn)
         files_row.addWidget(self.clear_files_btn)
         files_row.addStretch(1)
-        source_grid.addLayout(files_row, 2, 0, 1, 2)
+        source_grid.addLayout(files_row, 2, 0, 1, 4)
         outer.addLayout(source_grid)
 
         # --- Référentiel --------------------------------------------------
@@ -305,6 +314,7 @@ class ValidateTab(QWidget):
             "encoding": self.encoding_edit.text().strip(),
             "retention": self.retention_sb.value(),
             "plugins": parse_plugins_field(self.plugins_edit.text()),
+            "format": self.format_combo.currentText(),
         }
         self._jobs = list(jobs)
         self._done = self._failed = 0
@@ -332,7 +342,7 @@ class ValidateTab(QWidget):
         prepared = None
         if kind == "layer":
             try:
-                prepared = layer_to_gpkg_zip(layer)
+                prepared = layer_to_zip(layer, self._settings["format"])
             except GpfValidationError as exc:
                 self._job_failed(label, exc)
                 return
@@ -340,7 +350,7 @@ class ValidateTab(QWidget):
         settings = dict(self._settings)
 
         def work(is_canceled, set_progress):
-            archive = prepared or prepare_archive(value)
+            archive = prepared or prepare_archive(value, settings["format"])
             client = ValidationApiClient(api_base=settings["api_base"], authcfg=settings["authcfg"])
             try:
                 return client.upload_and_start(

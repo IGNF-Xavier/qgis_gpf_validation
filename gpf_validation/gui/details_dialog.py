@@ -42,14 +42,21 @@ class ValidationDetailsDialog(QDialog):
         layout.addWidget(header)
 
         counts = summary.level_counts()
-        if counts:
+        if not summary.issues_readable:
+            verdict = (
+                "⚠ Le service n'a pas transmis la liste des messages : cela ne veut pas dire qu'il n'y a pas "
+                "d'erreur. Consultez le rapport CSV ou les logs."
+            )
+        elif counts:
             verdict = "Messages : " + ", ".join(f"{level} {count}" for level, count in counts.items())
         elif summary.is_success:
             verdict = "Aucun message renvoyé."
         else:
             verdict = "Aucun résultat : consultez les logs."
         filter_row = QHBoxLayout()
-        filter_row.addWidget(QLabel(verdict), 1)
+        verdict_label = QLabel(verdict)
+        verdict_label.setWordWrap(True)
+        filter_row.addWidget(verdict_label, 1)
         filter_row.addWidget(QLabel("Afficher :"))
         self.level_combo = QComboBox()
         self.level_combo.addItem("Tous les niveaux", "")

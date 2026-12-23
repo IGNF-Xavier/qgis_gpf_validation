@@ -10,6 +10,10 @@ Mise à jour pour l'API Validation actuelle.
 ### Corrigé
 - **QGIS 4 : aucune requête n'aboutissait** (`exec_()` n'existe plus sous PyQt6).
 - Le jeton d'authentification était envoyé au serveur hébergeant le modèle de validation.
+- Sur une erreur 5xx, la copie en cache était rendue comme une réponse réussie ; les réponses de
+  l'API ne sont plus mises en cache.
+- Un rapport indisponible n'empêche plus de télécharger la source et la donnée normalisée.
+- Une liste de messages illisible n'est plus présentée comme « aucune erreur ».
 - Téléchargement de la donnée normalisée : la route est `/files/normalized`.
 - Paramètre `plugins` envoyé comme chaîne et `extra` comme objet ; rétention passée dans l'URL.
 - Logs demandés en une fois (l'API ne les pagine pas).
@@ -23,6 +27,8 @@ Mise à jour pour l'API Validation actuelle.
 - Détail d'une validation avec la liste des messages du validateur.
 - Algorithmes « Consulter une validation (attendre la fin) » et « Annuler une validation ».
 - Envoi des archives `.7z`, `.tar`, `.tar.gz`.
+- Choix du format d'envoi des couches et fichiers vecteur : GML (par défaut), GeoPackage ou
+  Shapefile, toujours zippé.
 - Documentation et tutoriel sur GitHub Pages.
 
 ### Changé

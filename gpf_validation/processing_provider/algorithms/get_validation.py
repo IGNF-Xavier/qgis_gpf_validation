@@ -39,7 +39,7 @@ class GetValidationAlgorithm(GpfAlgorithmBase):
             "Rend le statut d'une validation et ses messages. Avec « Attendre la fin », interroge l'API "
             "toutes les 5 secondes : à placer après un envoi dans un modèle.\n\n"
             "Attention : SUCCESS signifie que le traitement est allé à son terme, pas que les données sont "
-            "conformes. Regardez le nombre d'erreurs."
+            "conformes. Regardez le nombre d'erreurs (-1 : le service ne l'a pas transmis)."
         )
 
     def createInstance(self):
@@ -79,7 +79,15 @@ class GetValidationAlgorithm(GpfAlgorithmBase):
         counts = summary.level_counts()
         errors = counts.get("ERROR", 0) + counts.get("FATAL", 0)
         warnings = counts.get("WARNING", 0)
-        feedback.pushInfo(f"Statut : {summary.status_label} — {errors} erreur(s), {warnings} avertissement(s).")
+        if not summary.issues_readable:
+            errors = warnings = -1
+            feedback.pushWarning(
+                "Le service n'a pas transmis la liste des messages : nombre d'erreurs inconnu (-1). "
+                "Consultez le rapport CSV ou les logs."
+            )
+            feedback.pushInfo(f"Statut : {summary.status_label}.")
+        else:
+            feedback.pushInfo(f"Statut : {summary.status_label} — {errors} erreur(s), {warnings} avertissement(s).")
         if not summary.is_finished:
             feedback.pushWarning("Le traitement n'est pas terminé.")
 

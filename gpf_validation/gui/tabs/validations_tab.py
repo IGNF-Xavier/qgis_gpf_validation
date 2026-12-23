@@ -25,6 +25,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ...core.api_client import ValidationApiClient
 from ...core.constants import LIST_MAX_LIMIT, STATUS_LABELS, VALIDATION_STATUSES
+from ...core.exceptions import GpfValidationError
 from ...core.models import ValidationSummary, format_date
 from ...core.settings import PluginSettings
 from ..details_dialog import ValidationDetailsDialog
@@ -236,21 +237,25 @@ class ValidationsTab(QWidget):
         validation_id = summary.validation_id
 
         def work():
-            paths = []
+            paths, errors = [], []
             for suffix, download in wanted:
-                content = download(validation_id)
+                try:
+                    content = download(validation_id)
+                except GpfValidationError as exc:
+                    errors.append(f"{suffix} : {exc}")
+                    continue
                 path = os.path.join(directory, f"{validation_id}_{suffix}")
                 with open(path, "wb") as handle:
                     handle.write(content)
                 paths.append(path)
-            return paths
+            return paths, errors
 
-        self._run(
-            "Téléchargement des résultats",
-            "Téléchargement en cours…",
-            work,
-            lambda paths: self.status_label.setText("Enregistré : " + ", ".join(paths)),
-        )
+        def on_success(result):
+            paths, errors = result
+            lines = (["Enregistré : " + ", ".join(paths)] if paths else []) + [f"Échec — {e}" for e in errors]
+            self.status_label.setText("\n".join(lines))
+
+        self._run("Téléchargement des résultats", "Téléchargement en cours…", work, on_success)
 
     def _download_logs(self) -> None:
         summary = self._selected()

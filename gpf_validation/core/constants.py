@@ -60,6 +60,16 @@ ARCHIVE_TYPES = {
     ".tar.gz": "application/gzip",
 }
 
+#: Formats dans lesquels une couche ou un fichier vecteur peut être envoyé :
+#: libellé -> (pilote GDAL, extension). GML en premier : c'est celui avec
+#: lequel l'envoi a été vérifié sur le service.
+EXPORT_FORMATS = {
+    "GML": ("GML", ".gml"),
+    "GeoPackage": ("GPKG", ".gpkg"),
+    "Shapefile": ("ESRI Shapefile", ".shp"),
+}
+DEFAULT_EXPORT_FORMAT = "GML"
+
 #: Clés utilisées pour la persistance QgsSettings (préfixées par le namespace).
 SETTINGS_KEY_API_BASE = f"{PLUGIN_NAMESPACE}/api_base"
 SETTINGS_KEY_DEFAULT_AUTHCFG = f"{PLUGIN_NAMESPACE}/default_authcfg"

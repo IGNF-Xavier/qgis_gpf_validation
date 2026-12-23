@@ -15,10 +15,14 @@ Tous les traitements sont dans la boîte à outils, fournisseur « Géoplateform
 | `geopf_delete_validation_data` | Supprimer |
 | `geopf_fetch_referentiels_catalog` | Exporter le catalogue des modèles |
 
+L'envoi d'une couche ou d'un fichier vecteur a un paramètre **Format d'envoi** (`FORMAT`) :
+`0` GML, `1` GeoPackage, `2` Shapefile.
+
 ## Dans le modeleur
 
 Enchaînez **envoi** → **consultation** (« Attendre la fin ») → **téléchargement**, en reliant la
-sortie `validationID`. La consultation fournit le nombre d'erreurs, utilisable comme condition.
+sortie `validationID`. La consultation fournit le nombre d'erreurs, utilisable comme condition ; il vaut `-1` quand le
+service ne l'a pas transmis.
 
 ## En Python
 

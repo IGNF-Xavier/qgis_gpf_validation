@@ -43,6 +43,13 @@ def test_states_and_allowed_actions():
     assert deleted.is_deleted and deleted.is_finished
 
 
+def test_malformed_results_are_not_read_as_no_error():
+    # Réponse observée sur le service : l'objet Java à la place de la liste.
+    summary = ValidationSummary.from_json({"status": "success", "results": {"array": True, "node_type": "ARRAY"}})
+    assert summary.issues == [] and not summary.issues_readable
+    assert ValidationSummary.from_json({"status": "success", "results": []}).issues_readable
+
+
 def test_format_date():
     assert format_date("2026-01-12T15:19:10.037805858Z") == "2026-01-12 15:19"
     assert format_date("") == ""

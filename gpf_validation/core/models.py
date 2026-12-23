@@ -104,6 +104,9 @@ class ValidationSummary:
     encoding: str | None = None
     message: str | None = None
     issues: list = field(default_factory=list)
+    #: Faux quand l'API renvoie un champ `results` qui n'est pas une liste :
+    #: l'absence de messages ne signifie alors pas l'absence d'erreurs.
+    issues_readable: bool = True
 
     @property
     def status_code(self) -> str:
@@ -160,6 +163,7 @@ class ValidationSummary:
             encoding=args.get("encoding"),
             message=data.get("message"),
             issues=issues,
+            issues_readable=results is None or isinstance(results, list),
         )
 
 

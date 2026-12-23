@@ -43,6 +43,12 @@ class NetworkClient:
     # ------------------------------------------------------------------
     def _request(self, url: str, authenticated: bool = True) -> QNetworkRequest:
         request = QNetworkRequest(QUrl(url))
+        # Jamais de cache : sur une erreur 5xx, Qt ressert sinon la copie en
+        # cache comme une réponse réussie (états périmés, fichiers corrompus).
+        request.setAttribute(
+            QNetworkRequest.Attribute.CacheLoadControlAttribute, QNetworkRequest.CacheLoadControl.AlwaysNetwork
+        )
+        request.setAttribute(QNetworkRequest.Attribute.CacheSaveControlAttribute, False)
         if authenticated and self._authcfg:
             result = QgsApplication.authManager().updateNetworkRequest(request, self._authcfg)
             applied = result[0] if isinstance(result, tuple) else result

@@ -38,11 +38,22 @@ L'adresse d'une page `github.com/…/blob/…` est convertie vers le fichier bru
 - **Document d'urbanisme** : envoyez une archive du dossier complet, nommé et organisé comme le
   prévoit le standard (tables et pièces écrites), et non des couches isolées.
 
-Selon la source choisie, le plugin envoie :
+### Format d'envoi
 
-| Source | Contenu envoyé |
+Les couches du projet et les fichiers vecteur sont convertis au format choisi dans la liste
+**Envoyer en**, puis zippés. Les archives sont envoyées telles quelles.
+
+| Format | À savoir |
 | --- | --- |
-| Couche du projet | Un GeoPackage au nom de la couche, zippé |
-| Fichier GeoPackage | Le fichier tel quel (toutes ses tables), zippé |
-| Autre fichier vecteur | Conversion en GeoPackage, zippé |
-| Archive | L'archive telle quelle |
+| **GML** (par défaut) | Volumineux sur disque, mais une fois zippé son poids est proche de celui du GeoPackage |
+| GeoPackage | Si le traitement échoue avec ce format, renvoyez en GML |
+| Shapefile | Pas pour le PCRS, qui n'accepte que GML et GeoPackage. Noms de champs limités à 10 caractères |
+
+Ordre de grandeur sur des jeux d'essai, taille réellement transférée :
+
+| Jeu | GML | GeoPackage | Shapefile |
+| --- | --- | --- | --- |
+| 50 000 points | 2,1 Mo | 2,4 Mo | 1,6 Mo |
+| 20 000 polygones | 2,8 Mo | 2,5 Mo | 2,1 Mo |
+
+Un fichier déjà au format choisi est envoyé sans conversion, avec toutes ses tables.

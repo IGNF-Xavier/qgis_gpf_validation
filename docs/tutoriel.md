@@ -69,6 +69,7 @@ fin de la durée de rétention.
 ## Valider vos propres couches
 
 Choisissez la source **Couches du projet** et cochez les couches : chacune fait l'objet d'une
-validation distincte. La table envoyée porte le nom de la couche, qui doit donc être celui attendu
+validation distincte. La liste **Envoyer en** fixe le [format d'envoi](referentiels.md#format-denvoi)
+(GML par défaut). La table envoyée porte le nom de la couche, qui doit donc être celui attendu
 par le standard. Pour un document complet, envoyez plutôt une archive : voir
 [Préparer les données](referentiels.md#preparer-les-donnees).
