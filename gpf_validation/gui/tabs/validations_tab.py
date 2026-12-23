@@ -119,7 +119,9 @@ class ValidationsTab(QWidget):
         authcfg = PluginSettings.default_authcfg()
         if not authcfg:
             QMessageBox.warning(
-                self, "Authentification requise", "Sélectionnez une configuration d'authentification dans l'onglet Paramètres."
+                self, "Authentification requise", 
+                    "Connectez-vous avec l'extension « Géoplateforme », "
+                    "ou choisissez une configuration dans l'onglet Paramètres."
             )
             return None
         return ValidationApiClient(api_base=PluginSettings.api_base(), authcfg=authcfg)

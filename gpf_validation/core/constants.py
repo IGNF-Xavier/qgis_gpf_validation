@@ -73,6 +73,8 @@ DEFAULT_EXPORT_FORMAT = "GML"
 #: Clés utilisées pour la persistance QgsSettings (préfixées par le namespace).
 SETTINGS_KEY_API_BASE = f"{PLUGIN_NAMESPACE}/api_base"
 SETTINGS_KEY_DEFAULT_AUTHCFG = f"{PLUGIN_NAMESPACE}/default_authcfg"
+#: Réglage écrit par l'extension officielle « Géoplateforme » à chaque connexion.
+SETTINGS_KEY_OFFICIAL_AUTHCFG = "Géoplateforme/qgis_auth_id"
 SETTINGS_KEY_LAST_SAVE_DIR = f"{PLUGIN_NAMESPACE}/last_save_dir"
 SETTINGS_KEY_CUSTOM_CATALOG = f"{PLUGIN_NAMESPACE}/custom_catalog"
 

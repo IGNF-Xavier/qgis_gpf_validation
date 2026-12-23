@@ -5,8 +5,8 @@ Ce tutoriel reprend le jeu d'essai du
 Comptez quelques minutes, le temps de traitement dépendant du service.
 
 !!! info "Avant de commencer"
-    Le plugin est [installé](installation.md) et
-    l'[authentification](authentification.md) est configurée.
+    Le plugin est [installé](installation.md) et vous êtes
+    [connecté à la Géoplateforme](authentification.md).
 
 ## 1. Récupérer le jeu d'essai
 
@@ -51,6 +51,10 @@ Sélectionnez la ligne puis **Détails…** (ou double-cliquez). La fenêtre lis
 validateur, filtrables par niveau.
 
 ![Détail d'une validation](images/details.png)
+
+Avec ce jeu d'essai, attendez-vous à une validation « Terminée » **sans erreur**, avec deux
+avertissements `MULTITABLE_UNEXPECTED` (les tables conteneurs `plancorpsruesimplifie…` du GML ne
+font pas partie du modèle) et quelques messages d'information.
 
 « Terminée » signifie que le contrôle est allé au bout, **pas** que les données sont conformes :
 regardez les lignes `ERROR`. Voir [Comprendre les résultats](resultats.md).

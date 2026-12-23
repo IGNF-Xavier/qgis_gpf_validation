@@ -18,6 +18,14 @@ La liste est embarquée dans le plugin : l'afficher ne nécessite aucun réseau.
 !!! note "Géoportail de l'urbanisme"
     Le GpU utilise une version figée des modèles, qui peut être antérieure à celle publiée en ligne.
 
+### Et schema.data.gouv.fr ?
+
+Ses schémas (Table Schema, JSON Schema, Data Package) ne sont pas des modèles de ce validateur.
+Le service les accepte et répond « succès » **sans contrôler les données** ; ses fiches CNIG ne
+contiennent, elles, qu'un titre et un lien. Le plugin refuse donc tout fichier sans liste `files`
+avant l'envoi. Pour valider un jeu au format Table Schema, utilisez l'outil
+[Validata](https://validata.fr/).
+
 ### Plugin CNIG
 
 Les standards d'urbanisme doivent être contrôlés avec le plugin `CNIG` du validateur. Le champ
@@ -46,7 +54,7 @@ Les couches du projet et les fichiers vecteur sont convertis au format choisi da
 | Format | À savoir |
 | --- | --- |
 | **GML** (par défaut) | Volumineux sur disque, mais une fois zippé son poids est proche de celui du GeoPackage |
-| GeoPackage | Si le traitement échoue avec ce format, renvoyez en GML |
+| GeoPackage | **En échec sur le service** lors des essais de décembre 2026 (validateur 4.4.12) : préférez le GML |
 | Shapefile | Pas pour le PCRS, qui n'accepte que GML et GeoPackage. Noms de champs limités à 10 caractères |
 
 Ordre de grandeur sur des jeux d'essai, taille réellement transférée :

@@ -29,8 +29,8 @@ class SettingsTab(QWidget):
 
         help_label = QLabel(
             "L'API Validation exige une connexion OAuth2 à votre compte Géoplateforme. Le plus simple : "
-            "installez l'extension officielle « Géoplateforme », connectez-vous avec elle, puis "
-            "sélectionnez ici la configuration qu'elle a créée. Voir la documentation."
+            "installez l'extension officielle « Géoplateforme » et connectez-vous avec elle : sa connexion "
+            "est alors utilisée sans rien régler ici. Une autre configuration choisie ci-dessus est prioritaire."
         )
         help_label.setWordWrap(True)
         help_label.setStyleSheet("color: #666;")

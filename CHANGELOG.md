@@ -13,7 +13,10 @@ Mise à jour pour l'API Validation actuelle.
 - Sur une erreur 5xx, la copie en cache était rendue comme une réponse réussie ; les réponses de
   l'API ne sont plus mises en cache.
 - Un rapport indisponible n'empêche plus de télécharger la source et la donnée normalisée.
-- Une liste de messages illisible n'est plus présentée comme « aucune erreur ».
+- Liste de messages inexploitable renvoyée par le service : les messages sont lus dans le rapport
+  CSV ; à défaut, le nombre d'erreurs est annoncé inconnu, pas nul.
+- Un fichier qui n'est pas un modèle du validateur (Table Schema...) est refusé avant l'envoi :
+  le service répondait « succès » sans rien contrôler.
 - Téléchargement de la donnée normalisée : la route est `/files/normalized`.
 - Paramètre `plugins` envoyé comme chaîne et `extra` comme objet ; rétention passée dans l'URL.
 - Logs demandés en une fois (l'API ne les pagine pas).
@@ -23,6 +26,8 @@ Mise à jour pour l'API Validation actuelle.
   tables ne conservait que la première.
 
 ### Ajouté
+- La connexion de l'extension officielle « Géoplateforme » est utilisée automatiquement, sans
+  réglage, y compris après une reconnexion.
 - Annulation d'une validation en cours.
 - Détail d'une validation avec la liste des messages du validateur.
 - Algorithmes « Consulter une validation (attendre la fin) » et « Annuler une validation ».
@@ -34,6 +39,7 @@ Mise à jour pour l'API Validation actuelle.
 ### Changé
 - Référentiels : modèles IGNF désignés par le guide du service, à la place du catalogue
   schema.data.gouv.fr dont les schémas ne sont pas au format du validateur.
+- Envoi en GeoPackage : en échec sur le service lors des essais, GML par défaut.
 - Supprimer une validation efface toutes ses ressources, rapport compris.
 
 ## [1.0.1] - 2026-08-15

@@ -273,7 +273,10 @@ class ValidateTab(QWidget):
     def _start_jobs(self) -> None:
         authcfg = PluginSettings.default_authcfg()
         if not authcfg:
-            self._warn("Authentification requise", "Sélectionnez une configuration d'authentification dans l'onglet Paramètres.")
+            self._warn(
+                "Authentification requise",
+                "Connectez-vous avec l'extension « Géoplateforme », ou choisissez une configuration dans l'onglet Paramètres.",
+            )
             return
 
         model_url = self.model_combo.currentData() or self.model_url_edit.text().strip()

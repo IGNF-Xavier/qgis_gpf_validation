@@ -10,21 +10,21 @@ QGIS**, désignée par son identifiant (`authcfg`).
    depuis le gestionnaire d'extensions de QGIS
    ([sa documentation](https://geoplateforme.github.io/plugin-qgis-geoplateforme/)).
 2. Connectez-vous avec son bouton de connexion : une page s'ouvre dans votre navigateur.
-3. Ouvrez **Géoplateforme – Validation**, onglet **Paramètres**.
-4. Choisissez la configuration OAuth2 qu'elle a créée (son nom commence par `geoplateforme`).
-5. **Enregistrer les paramètres**.
+
+**C'est tout.** Le plugin de validation utilise cette connexion, y compris après une reconnexion
+(l'extension officielle crée alors une nouvelle configuration, retrouvée automatiquement).
+
+## Choisir une autre configuration
+
+Onglet **Paramètres**, liste **Authentification par défaut**, puis **Enregistrer les paramètres**.
+Ce choix est prioritaire tant que la configuration existe.
 
 ![Onglet Paramètres](images/parametres.png)
 
-!!! warning "Après une reconnexion"
-    L'extension officielle recrée sa configuration à chaque nouvelle connexion. Si le plugin de
-    validation signale que la configuration ne peut pas être appliquée, resélectionnez-la dans
-    l'onglet Paramètres.
-
 ## Configuration manuelle
 
-Vous pouvez créer vous-même une configuration OAuth2 (**Préférences ▸ Options ▸
-Authentification**), flux « code d'autorisation » :
+Sans l'extension officielle, vous pouvez créer vous-même une configuration OAuth2 (**Préférences ▸
+Options ▸ Authentification**), flux « code d'autorisation » :
 
 | Champ | Valeur |
 | --- | --- |

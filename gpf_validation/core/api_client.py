@@ -12,6 +12,8 @@ injectable, ce qui permet de tester le client sans QGIS.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import time
 from collections.abc import Iterable
@@ -20,7 +22,7 @@ from typing import Callable
 
 from . import urls
 from .exceptions import ApiRequestError, GpfValidationError, ModelResolutionError
-from .models import ValidationSummary
+from .models import ValidationIssue, ValidationSummary
 from .referentiel_catalog import normalize_model_url
 from .responses import HttpResponse, unwrap_multipart
 
@@ -66,7 +68,7 @@ class ValidationApiClient:
     # Modèle, création et lancement
     # ------------------------------------------------------------------
     def fetch_model_json(self, model_url: str) -> dict:
-        """Vérifie que le modèle est lisible.
+        """Vérifie que le modèle est lisible et contrôle bien quelque chose.
 
         La requête est volontairement **anonyme** : le modèle est hébergé par
         un tiers, à qui le jeton Géoplateforme ne doit pas être transmis.
@@ -80,6 +82,15 @@ class ValidationApiClient:
             raise ModelResolutionError(f"Le modèle n'est pas un JSON lisible ({model_url}) : {exc}") from exc
         if not isinstance(data, dict):
             raise ModelResolutionError(f"Modèle JSON inattendu, racine non-objet ({model_url}).")
+        # Le service accepte n'importe quel JSON et répond « succès » sans rien
+        # contrôler (constaté avec un Table Schema de schema.data.gouv.fr).
+        files = data.get("files")
+        if not isinstance(files, list) or not files:
+            raise ModelResolutionError(
+                f"Ce fichier n'est pas un modèle du validateur (aucune liste « files ») : {model_url}\n"
+                "La validation ne contrôlerait rien. Les schémas de schema.data.gouv.fr (Table Schema, "
+                "JSON Schema) sont dans ce cas."
+            )
         return data
 
     def create_validation(
@@ -147,7 +158,21 @@ class ValidationApiClient:
     def get_validation(self, validation_id: str) -> ValidationSummary:
         url = urls.validation_detail_url(self._api_base, validation_id)
         response = _ensure_ok(self._network.get(url), "GET", url)
-        return ValidationSummary.from_json(_parse_json(response, "GET", url))
+        summary = ValidationSummary.from_json(_parse_json(response, "GET", url))
+        if summary.is_success and not summary.issues_readable:
+            self._read_issues_from_report(summary)
+        return summary
+
+    def _read_issues_from_report(self, summary: ValidationSummary) -> None:
+        """Le service renvoie parfois un `results` inexploitable : les mêmes messages sont dans le CSV."""
+        try:
+            text = self.download_results_csv(summary.validation_id).decode("utf-8-sig")
+            rows = list(csv.DictReader(io.StringIO(text)))
+        except (GpfValidationError, UnicodeDecodeError, csv.Error):
+            return
+        if rows and {"code", "level", "message"} <= set(rows[0]):
+            summary.issues = [ValidationIssue.from_json(row) for row in rows]
+            summary.issues_readable = True
 
     def list_page(
         self,

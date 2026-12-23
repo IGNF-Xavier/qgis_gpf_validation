@@ -53,7 +53,9 @@ class GpfAlgorithmBase(QgsProcessingAlgorithm):
 
     def add_auth_config_parameter(self) -> None:
         self.addParameter(
-            QgsProcessingParameterAuthConfig(self.AUTH_CONFIG, "Authentification (authcfg)", optional=False)
+            QgsProcessingParameterAuthConfig(
+                self.AUTH_CONFIG, "Authentification (vide : celle du plugin ou de Géoplateforme)", optional=True
+            )
         )
 
     def add_validation_id_parameter(self) -> None:
@@ -67,11 +69,11 @@ class GpfAlgorithmBase(QgsProcessingAlgorithm):
 
     def build_client(self, parameters, context) -> ValidationApiClient:
         authcfg = self.parameterAsString(parameters, self.AUTH_CONFIG, context).strip()
+        authcfg = authcfg or PluginSettings.default_authcfg()
         if not authcfg:
             raise QgsProcessingException(
-                "Aucune configuration d'authentification (authcfg) sélectionnée. "
-                "Créez-en une dans QGIS > Préférences > Authentification, puis "
-                "sélectionnez-la dans l'onglet Paramètres du plugin."
+                "Aucune configuration d'authentification utilisable. Connectez-vous avec l'extension "
+                "« Géoplateforme », ou choisissez-en une dans l'onglet Paramètres du plugin."
             )
         return ValidationApiClient(api_base=PluginSettings.api_base(), authcfg=authcfg)
 

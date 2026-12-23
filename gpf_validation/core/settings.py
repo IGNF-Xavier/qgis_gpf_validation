@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import json
 
-from qgis.core import QgsSettings
+from qgis.core import QgsApplication, QgsSettings
 
+from .auth import resolve_authcfg
 from .constants import (
     DEFAULT_API_BASE,
     SETTINGS_KEY_API_BASE,
     SETTINGS_KEY_CUSTOM_CATALOG,
     SETTINGS_KEY_DEFAULT_AUTHCFG,
     SETTINGS_KEY_LAST_SAVE_DIR,
+    SETTINGS_KEY_OFFICIAL_AUTHCFG,
 )
 from .models import Referentiel
 
@@ -34,7 +36,13 @@ class PluginSettings:
 
     @staticmethod
     def default_authcfg() -> str:
-        return QgsSettings().value(SETTINGS_KEY_DEFAULT_AUTHCFG, "") or ""
+        """Configuration utilisable : celle choisie ici, sinon celle de l'extension officielle."""
+        settings = QgsSettings()
+        return resolve_authcfg(
+            settings.value(SETTINGS_KEY_DEFAULT_AUTHCFG, ""),
+            settings.value(SETTINGS_KEY_OFFICIAL_AUTHCFG, ""),
+            QgsApplication.authManager().configIds(),
+        )
 
     @staticmethod
     def set_default_authcfg(value: str) -> None:

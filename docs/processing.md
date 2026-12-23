@@ -18,6 +18,9 @@ Tous les traitements sont dans la boîte à outils, fournisseur « Géoplateform
 L'envoi d'une couche ou d'un fichier vecteur a un paramètre **Format d'envoi** (`FORMAT`) :
 `0` GML, `1` GeoPackage, `2` Shapefile.
 
+Le paramètre d'authentification peut rester vide : la
+[connexion du plugin](authentification.md) est alors utilisée.
+
 ## Dans le modeleur
 
 Enchaînez **envoi** → **consultation** (« Attendre la fin ») → **téléchargement**, en reliant la
@@ -26,7 +29,7 @@ service ne l'a pas transmis.
 
 ## En Python
 
-Depuis la console Python de QGIS, en remplaçant le chemin et l'identifiant d'authentification :
+Depuis la console Python de QGIS, en remplaçant le chemin :
 
 ```python
 import processing
@@ -36,14 +39,12 @@ envoi = processing.run("gpf_validation:geopf_upload_validate_from_zip", {
     "MODEL_SOURCE": 1,
     "MODEL_URL": "cnig_PLU_2024",   # nom de modèle ou URL
     "SRS": "EPSG:2154",
-    "AUTH_CONFIG": "votre_authcfg",
 })
 
 etat = processing.run("gpf_validation:geopf_get_validation", {
     "VALIDATION_ID": envoi["OUT_VALIDATION_ID"],
     "WAIT": True,
     "TIMEOUT": 900,
-    "AUTH_CONFIG": "votre_authcfg",
 })
 
 print(etat["OUT_STATUS"], int(etat["OUT_ERROR_COUNT"]), "erreur(s)")

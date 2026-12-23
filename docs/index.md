@@ -17,7 +17,7 @@ grâce à [l'API Validation de la Géoplateforme](https://cartes.gouv.fr/aide/fr
 ## Démarrer en quatre étapes
 
 1. [Installer le plugin](installation.md).
-2. [Configurer l'authentification](authentification.md) avec votre compte Géoplateforme.
+2. [Se connecter](authentification.md) avec votre compte Géoplateforme.
 3. [Suivre le tutoriel](tutoriel.md) sur un jeu de données d'exemple.
 4. [Lire les résultats](resultats.md) — attention, « terminée » ne veut pas dire « conforme ».
 

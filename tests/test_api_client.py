@@ -50,7 +50,7 @@ def launch(network, **overrides):
 
 def test_upload_flow_fetches_model_anonymously_before_uploading():
     network = FakeNetwork(
-        GET=[reply(payload={"name": "m"})],
+        GET=[reply(payload={"name": "m", "files": [{}]})],
         UPLOAD=[reply(201, {"validationID": "v1"})],
         PATCH=[reply(payload={"status": "progress"})],
     )
@@ -72,7 +72,7 @@ def test_unreadable_model_stops_before_upload():
 def test_refused_launch_removes_the_orphan_validation():
     problem = {"title": "Conflit", "detail": "etat incorrect"}
     network = FakeNetwork(
-        GET=[reply(payload={})],
+        GET=[reply(payload={"files": [{}]})],
         UPLOAD=[reply(201, {"validationID": "v1"})],
         PATCH=[reply(409, problem)],
         DELETE=[reply(204, body=b"")],
@@ -132,3 +132,31 @@ def test_unwrap_multipart_only_when_body_really_is_multipart():
     assert unwrap_multipart(body, "multipart/form-data; boundary=B") == b"a;b"
     assert unwrap_multipart(b"a;b", "multipart/form-data") == b"a;b"
     assert unwrap_multipart(b"PK..", "application/zip") == b"PK.."
+
+
+def test_model_that_would_check_nothing_is_refused_before_upload():
+    table_schema = {"$schema": "https://specs.frictionlessdata.io/table-schema.json", "fields": [{"name": "a"}]}
+    network = FakeNetwork(GET=[reply(payload=table_schema)])
+    with pytest.raises(ModelResolutionError, match="ne contrôlerait rien"):
+        launch(network)
+    assert len(network.calls) == 1
+
+
+BROKEN = {"validationID": "v1", "status": "success", "results": {"array": True, "node_type": "ARRAY"}}
+
+
+def test_unreadable_results_are_read_from_the_csv_report():
+    report = (
+        "id,code,file,level,scope,message,attribute,featureId,fileModel\n"
+        ',MULTITABLE_UNEXPECTED,a.gml,WARNING,DIRECTORY,"Table ""x"", non prévue",,,M\n'
+    ).encode()
+    network = FakeNetwork(GET=[reply(payload=BROKEN), reply(body=report, content_type="text/csv")])
+    summary = ValidationApiClient(BASE, network=network).get_validation("v1")
+    assert summary.issues_readable and summary.level_counts() == {"WARNING": 1}
+    assert summary.issues[0].message == 'Table "x", non prévue' and summary.issues[0].file_model == "M"
+
+
+def test_unavailable_report_keeps_the_error_count_unknown():
+    network = FakeNetwork(GET=[reply(payload=BROKEN), reply(500, {"detail": "conversion"})])
+    summary = ValidationApiClient(BASE, network=network).get_validation("v1")
+    assert not summary.issues_readable and summary.issues == []

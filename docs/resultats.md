@@ -28,10 +28,10 @@ Chaque message a un niveau, un code, et selon le cas un fichier, un attribut et 
 Le nombre d'erreurs remontées est limité par le paramètre **Erreurs max** : une valeur trop basse
 donne un rapport incomplet.
 
-!!! warning "Liste de messages absente"
-    Il arrive que le service ne transmette pas la liste des messages. Le plugin l'indique alors
-    explicitement (dans Processing, le nombre d'erreurs vaut `-1`) : cela **ne veut pas dire**
-    qu'il n'y a pas d'erreur. Consultez le rapport CSV ou les logs.
+!!! note "Liste de messages absente"
+    Il arrive que le service ne transmette pas la liste des messages. Le plugin les lit alors dans
+    le rapport CSV. Si celui-ci est indisponible aussi, il le dit explicitement (dans Processing,
+    le nombre d'erreurs vaut `-1`) : cela **ne veut pas dire** qu'il n'y a pas d'erreur.
 
 ## Ce qui est disponible, et quand
 
