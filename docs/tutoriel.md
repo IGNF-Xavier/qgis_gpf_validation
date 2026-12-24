@@ -4,6 +4,18 @@ Ce tutoriel reprend le jeu d'essai du
 [tutoriel officiel de l'API](https://geoplateforme.github.io/tutoriels/production/hautniveau/validation/api/).
 Comptez quelques minutes, le temps de traitement dépendant du service.
 
+## En vidéo
+
+Le parcours complet en une minute et demie, sans son. L'attente du traitement, une dizaine de
+minutes le jour du tournage, est coupée.
+
+<video controls preload="none" width="675" style="max-width: 100%; height: auto"
+       poster="../images/demonstration.jpg">
+  <source src="../videos/demonstration.mp4" type="video/mp4">
+  Votre navigateur ne lit pas cette vidéo :
+  <a href="../videos/demonstration.mp4">la télécharger</a>.
+</video>
+
 !!! info "Avant de commencer"
     Le plugin est [installé](installation.md) et vous êtes
     [connecté à la Géoplateforme](authentification.md).

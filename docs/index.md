@@ -3,6 +3,8 @@
 Vérifiez depuis QGIS qu'un jeu de données respecte un standard (PLU, PCRS, servitudes…),
 grâce à [l'API Validation de la Géoplateforme](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/validation/).
 
+**[Voir la démonstration en vidéo](tutoriel.md#en-video)** (une minute et demie).
+
 ![Onglet Validation du plugin](images/validation.png)
 
 ## Ce que fait le plugin
