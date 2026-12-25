@@ -10,9 +10,16 @@ l'ordre d'apparition dans la boîte à outils Processing est maîtrisé.
 
 from __future__ import annotations
 
+import glob
 import os
 
-from qgis.core import QgsProcessingProvider
+from qgis.core import (
+    Qgis,
+    QgsApplication,
+    QgsMessageLog,
+    QgsProcessingModelAlgorithm,
+    QgsProcessingProvider,
+)
 from qgis.PyQt.QtGui import QIcon
 
 from .algorithms.abort_validation import AbortValidationAlgorithm
@@ -27,6 +34,7 @@ from .algorithms.upload_validate_layer import UploadValidateFromLayer
 
 PROVIDER_ID = "gpf_validation"
 PROVIDER_NAME = "Géoplateforme – Validation"
+MODELS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models")
 
 _ALGORITHM_CLASSES = (
     UploadValidateFromLayer,
@@ -58,6 +66,28 @@ class GpfValidationProvider(QgsProcessingProvider):
             return QIcon(icon_path)
         return super().icon()
 
+    def load(self):
+        QgsApplication.processingRegistry().providerAdded.connect(self._on_provider_added)
+        return super().load()
+
+    def unload(self):
+        QgsApplication.processingRegistry().providerAdded.disconnect(self._on_provider_added)
+        super().unload()
+
+    def _on_provider_added(self, provider_id: str) -> None:
+        # Les modèles utilisent les algorithmes ci-dessus, qui n'existent pour eux qu'une fois le
+        # fournisseur enregistré : on les charge à ce moment-là.
+        if provider_id == PROVIDER_ID:
+            self.refreshAlgorithms()
+
     def loadAlgorithms(self):
         for algorithm_class in _ALGORITHM_CLASSES:
             self.addAlgorithm(algorithm_class())
+        if QgsApplication.processingRegistry().providerById(PROVIDER_ID) is None:
+            return
+        for path in sorted(glob.glob(os.path.join(MODELS_DIR, "*.model3"))):
+            model = QgsProcessingModelAlgorithm()
+            if model.fromFile(path):
+                self.addAlgorithm(model)
+            else:
+                QgsMessageLog.logMessage(f"Modèle illisible : {path}", PROVIDER_NAME, Qgis.MessageLevel.Warning)

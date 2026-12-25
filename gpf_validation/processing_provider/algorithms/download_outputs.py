@@ -46,18 +46,20 @@ class DownloadValidationOutputsAlgorithm(GpfAlgorithmBase):
         self.add_validation_id_parameter()
         self.addParameter(QgsProcessingParameterBoolean(self.DOWNLOAD_REPORT, "Télécharger le rapport (CSV)", defaultValue=True))
         self.addParameter(
-            QgsProcessingParameterFileDestination(self.SAVE_REPORT_CSV, "Enregistrer le rapport sous", "results.csv", optional=True)
+            QgsProcessingParameterFileDestination(
+                self.SAVE_REPORT_CSV, "Enregistrer le rapport sous", "CSV (*.csv)", optional=True
+            )
         )
         self.addParameter(QgsProcessingParameterBoolean(self.DOWNLOAD_SOURCE, "Télécharger le fichier source", defaultValue=False))
         self.addParameter(
-            QgsProcessingParameterFileDestination(self.SAVE_SOURCE_FILE, "Enregistrer la source sous", "source.zip", optional=True)
+            QgsProcessingParameterFileDestination(self.SAVE_SOURCE_FILE, "Enregistrer la source sous", "ZIP (*.zip)", optional=True)
         )
         self.addParameter(
             QgsProcessingParameterBoolean(self.DOWNLOAD_NORMALIZED, "Télécharger le fichier normalisé", defaultValue=False)
         )
         self.addParameter(
             QgsProcessingParameterFileDestination(
-                self.SAVE_NORMALIZED_FILE, "Enregistrer le fichier normalisé sous", "normalized.zip", optional=True
+                self.SAVE_NORMALIZED_FILE, "Enregistrer le fichier normalisé sous", "ZIP (*.zip)", optional=True
             )
         )
         self.add_auth_config_parameter()
@@ -121,4 +123,8 @@ class DownloadValidationOutputsAlgorithm(GpfAlgorithmBase):
             self.OUT_REPORT_PATH: report_path,
             self.OUT_SOURCE_PATH: source_path,
             self.OUT_NORMALIZED_PATH: normalized_path,
+            # Aussi sous le nom des paramètres : c'est lui que lit un modèle pour ses sorties.
+            self.SAVE_REPORT_CSV: report_path,
+            self.SAVE_SOURCE_FILE: source_path,
+            self.SAVE_NORMALIZED_FILE: normalized_path,
         }

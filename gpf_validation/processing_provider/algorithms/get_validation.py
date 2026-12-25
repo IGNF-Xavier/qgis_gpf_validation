@@ -51,7 +51,7 @@ class GetValidationAlgorithm(GpfAlgorithmBase):
         self.addParameter(
             QgsProcessingParameterNumber(
                 self.TIMEOUT, "Attente maximale (secondes)", QgsProcessingParameterNumber.Type.Integer,
-                defaultValue=600, minValue=1,
+                defaultValue=1800, minValue=1,
             )
         )
         self.add_auth_config_parameter()

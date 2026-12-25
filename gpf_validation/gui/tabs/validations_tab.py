@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 
 from qgis.PyQt.QtWidgets import (
@@ -23,13 +24,11 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from ...core.api_client import ValidationApiClient
 from ...core.constants import LIST_MAX_LIMIT, STATUS_LABELS, VALIDATION_STATUSES
-from ...core.exceptions import GpfValidationError
 from ...core.models import ValidationSummary, format_date
 from ...core.settings import PluginSettings
 from ..details_dialog import ValidationDetailsDialog
-from ..tasks import run_in_background
+from ..tasks import run_algorithm
 
 _COLUMNS = ("Statut", "Jeu de données", "Créée le (UTC)", "validationID")
 
@@ -115,16 +114,17 @@ class ValidationsTab(QWidget):
         self._on_selection_changed()
 
     # ------------------------------------------------------------------
-    def _client(self) -> ValidationApiClient | None:
+    def _authcfg(self) -> str:
+        """Configuration d'authentification à utiliser ; prévient s'il n'y en a pas."""
         authcfg = PluginSettings.default_authcfg()
         if not authcfg:
             QMessageBox.warning(
-                self, "Authentification requise", 
-                    "Connectez-vous avec l'extension « Géoplateforme », "
-                    "ou choisissez une configuration dans l'onglet Paramètres."
+                self,
+                "Authentification requise",
+                "Connectez-vous avec l'extension « Géoplateforme », "
+                "ou choisissez une configuration dans l'onglet Paramètres.",
             )
-            return None
-        return ValidationApiClient(api_base=PluginSettings.api_base(), authcfg=authcfg)
+        return authcfg
 
     def _selected(self) -> ValidationSummary | None:
         row = self.table.currentRow()
@@ -146,40 +146,47 @@ class ValidationsTab(QWidget):
         self.source_cb.setEnabled(alive)
         self.download_btn.setEnabled(alive)
 
-    def _run(self, description: str, message: str, work, on_success) -> None:
-        """Lance `work` en arrière-plan et affiche l'erreur éventuelle."""
+    def _run(self, name: str, parameters: dict, message: str, on_success, on_error=None) -> None:
+        """Lance un algorithme en arrière-plan et affiche l'erreur éventuelle."""
         self.status_label.setText(message)
         self.list_btn.setEnabled(False)
 
-        def done(result):
+        def done(results, feedback):
             self.list_btn.setEnabled(True)
-            on_success(result)
+            on_success(results, feedback)
 
-        def failed(exc):
+        def failed(error, feedback):
             self.list_btn.setEnabled(True)
-            self.status_label.setText(f"Erreur : {exc}")
+            if on_error is None:
+                self.status_label.setText(f"Erreur : {error}")
+            else:
+                on_error(error, feedback)
             self._on_selection_changed()
 
-        run_in_background(description, lambda is_canceled, set_progress: work(), done, failed)
+        run_algorithm(name, parameters, done, failed)
 
     # ------------------------------------------------------------------
     def list_validations(self, *_args) -> None:
-        client = self._client()
-        if client is None:
+        authcfg = self._authcfg()
+        if not authcfg:
             return
-        query = {
-            "page": self.page_sb.value(),
-            "limit": self.limit_sb.value(),
-            "dataset_name": self.dataset_edit.text().strip() or None,
-            "status": self.status_combo.currentData(),
+        status = self.status_combo.currentData()
+        parameters = {
+            "PAGE": self.page_sb.value(),
+            "LIMIT": self.limit_sb.value(),
+            "FILTER_DATASET_NAME": self.dataset_edit.text().strip(),
+            # Position dans la liste de l'algorithme : « (tous) », puis les statuts.
+            "FILTER_STATUS": VALIDATION_STATUSES.index(status) + 1 if status else 0,
+            "AUTH_CONFIG": authcfg,
         }
 
-        def on_success(page):
-            self.show_rows(page.validations)
-            suite = " — d'autres résultats en page suivante." if page.has_next else "."
-            self.status_label.setText(f"{len(page.validations)} validation(s){suite}")
+        def on_success(results, _feedback):
+            summaries = [ValidationSummary.from_listing(item) for item in json.loads(results["OUT_LIST_JSON"])]
+            self.show_rows(summaries)
+            suite = " — d'autres résultats en page suivante." if results["OUT_HAS_NEXT"] else "."
+            self.status_label.setText(f"{len(summaries)} validation(s){suite}")
 
-        self._run("Liste des validations", "Chargement…", lambda: client.list_page(**query), on_success)
+        self._run("geopf_list_validations", parameters, "Chargement…", on_success)
 
     def show_rows(self, summaries: list[ValidationSummary]) -> None:
         self._rows = list(summaries)
@@ -194,12 +201,13 @@ class ValidationsTab(QWidget):
 
     def _show_details(self) -> None:
         summary = self._selected()
-        client = self._client() if summary else None
-        if client is None:
+        authcfg = self._authcfg() if summary else ""
+        if not authcfg:
             return
         validation_id = summary.validation_id
 
-        def on_success(detail):
+        def on_success(results, _feedback):
+            detail = ValidationSummary.from_dict(json.loads(results["OUT_JSON"]))
             row = next((i for i, r in enumerate(self._rows) if r.validation_id == validation_id), -1)
             if row >= 0:
                 self._rows[row] = detail
@@ -208,22 +216,23 @@ class ValidationsTab(QWidget):
             self._on_selection_changed()
             ValidationDetailsDialog(detail, self).exec()
 
-        self._run("Détail de la validation", "Chargement du détail…", lambda: client.get_validation(validation_id), on_success)
+        self._run(
+            "geopf_get_validation",
+            {"VALIDATION_ID": validation_id, "WAIT": False, "AUTH_CONFIG": authcfg},
+            "Chargement du détail…",
+            on_success,
+        )
 
     # ------------------------------------------------------------------
     def _download_outputs(self) -> None:
         summary = self._selected()
-        client = self._client() if summary else None
-        if client is None:
+        authcfg = self._authcfg() if summary else ""
+        if not authcfg:
             return
-        wanted = []
-        if summary.is_success and self.report_cb.isChecked():
-            wanted.append(("results.csv", client.download_results_csv))
-        if self.source_cb.isChecked():
-            wanted.append(("source.zip", client.download_source_file))
-        if summary.has_normalized_output and self.normalized_cb.isChecked():
-            wanted.append(("normalized.zip", client.download_normalized_file))
-        if not wanted:
+        report = summary.is_success and self.report_cb.isChecked()
+        source = self.source_cb.isChecked()
+        normalized = summary.has_normalized_output and self.normalized_cb.isChecked()
+        if not (report or source or normalized):
             QMessageBox.information(
                 self,
                 "Téléchargement",
@@ -236,52 +245,53 @@ class ValidationsTab(QWidget):
         if not directory:
             return
         PluginSettings.set_last_save_dir(directory)
-        validation_id = summary.validation_id
+        base = os.path.join(directory, summary.validation_id)
+        parameters = {
+            "VALIDATION_ID": summary.validation_id,
+            "DOWNLOAD_REPORT": report,
+            "DOWNLOAD_SOURCE": source,
+            "DOWNLOAD_NORMALIZED": normalized,
+            "AUTH_CONFIG": authcfg,
+        }
+        for wanted, key, suffix in (
+            (report, "SAVE_REPORT_CSV", "results.csv"),
+            (source, "SAVE_SOURCE_FILE", "source.zip"),
+            (normalized, "SAVE_NORMALIZED_FILE", "normalized.zip"),
+        ):
+            if wanted:
+                parameters[key] = f"{base}_{suffix}"
 
-        def work():
-            paths, errors = [], []
-            for suffix, download in wanted:
-                try:
-                    content = download(validation_id)
-                except GpfValidationError as exc:
-                    errors.append(f"{suffix} : {exc}")
-                    continue
-                path = os.path.join(directory, f"{validation_id}_{suffix}")
-                with open(path, "wb") as handle:
-                    handle.write(content)
-                paths.append(path)
-            return paths, errors
+        def show(feedback, error=""):
+            # L'algorithme signale chaque fichier enregistré, même quand un autre a échoué.
+            lines = [info for info in feedback.infos if info.startswith("Enregistré")]
+            self.status_label.setText("\n".join(lines + ([f"Échec — {error}"] if error else [])))
 
-        def on_success(result):
-            paths, errors = result
-            lines = (["Enregistré : " + ", ".join(paths)] if paths else []) + [f"Échec — {e}" for e in errors]
-            self.status_label.setText("\n".join(lines))
-
-        self._run("Téléchargement des résultats", "Téléchargement en cours…", work, on_success)
+        self._run(
+            "geopf_download_validation_outputs",
+            parameters,
+            "Téléchargement en cours…",
+            lambda _results, feedback: show(feedback),
+            lambda error, feedback: show(feedback, error),
+        )
 
     def _download_logs(self) -> None:
         summary = self._selected()
-        client = self._client() if summary else None
-        if client is None:
+        authcfg = self._authcfg() if summary else ""
+        if not authcfg:
             return
         default = os.path.join(PluginSettings.last_save_dir(), f"{summary.validation_id}_logs.txt")
         path, _ = QFileDialog.getSaveFileName(self, "Enregistrer les logs", default, "Texte (*.txt)")
         if not path:
             return
         PluginSettings.remember_save_dir(path)
-        validation_id = summary.validation_id
-
-        def work():
-            lines = client.download_logs(validation_id)
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write("\n".join(lines))
-            return len(lines)
 
         self._run(
-            "Téléchargement des logs",
+            "geopf_download_validation_logs",
+            {"VALIDATION_ID": summary.validation_id, "SAVE_LOGS_FILE": path, "AUTH_CONFIG": authcfg},
             "Téléchargement des logs…",
-            work,
-            lambda count: self.status_label.setText(f"{count} ligne(s) de log enregistrée(s) : {path}"),
+            lambda results, _feedback: self.status_label.setText(
+                f"{int(results['OUT_LINE_COUNT'])} ligne(s) de log enregistrée(s) : {path}"
+            ),
         )
 
     # ------------------------------------------------------------------
@@ -295,28 +305,33 @@ class ValidationsTab(QWidget):
         )
         return answer == QMessageBox.StandardButton.Yes
 
-    def _destroy(self, title: str, question: str, action_name: str, done_message: str) -> None:
+    def _destroy(self, title: str, question: str, algorithm: str, confirm_key: str, done_message: str) -> None:
         summary = self._selected()
-        client = self._client() if summary else None
-        if client is None:
+        authcfg = self._authcfg() if summary else ""
+        if not authcfg:
             return
         name = summary.dataset_name or summary.validation_id
         if not self._confirm(title, question.format(name=name)):
             return
-        validation_id = summary.validation_id
 
-        def on_success(_result):
+        def on_success(_results, _feedback):
             self.status_label.setText(done_message.format(name=name))
             self.list_validations()
 
-        self._run(title, "Opération en cours…", lambda: getattr(client, action_name)(validation_id), on_success)
+        self._run(
+            algorithm,
+            {"VALIDATION_ID": summary.validation_id, confirm_key: True, "AUTH_CONFIG": authcfg},
+            "Opération en cours…",
+            on_success,
+        )
 
     def _abort_selected(self) -> None:
         self._destroy(
             "Annuler la validation",
             "Annuler la validation « {name} » ?\nLe traitement sera interrompu et ses ressources (données, logs) "
             "ne seront plus récupérables. Cette action est définitive.",
-            "abort_validation",
+            "geopf_abort_validation",
+            "CONFIRM",
             "Validation « {name} » annulée.",
         )
 
@@ -325,6 +340,7 @@ class ValidationsTab(QWidget):
             "Supprimer la validation",
             "Supprimer la validation « {name} » ?\nToutes ses ressources (données, rapport, logs) seront effacées "
             "de la plateforme. Cette action est définitive.",
-            "delete_validation",
+            "geopf_delete_validation_data",
+            "CONFIRM_DELETE",
             "Validation « {name} » supprimée.",
         )

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
+
 from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingException,
     QgsProcessingOutputNumber,
+    QgsProcessingOutputString,
     QgsProcessingParameterBoolean,
     QgsProcessingParameterFileDestination,
     QgsProcessingParameterString,
@@ -22,6 +25,7 @@ class FetchReferentielsCatalogAlgorithm(QgsProcessingAlgorithm):
     FAMILY = "FAMILY"
     REFRESH = "REFRESH"
     OUT_COUNT = "OUT_COUNT"
+    OUT_GPU_NAMES = "OUT_GPU_NAMES"
 
     def group(self):
         return "Géoplateforme – Outils"
@@ -56,6 +60,9 @@ class FetchReferentielsCatalogAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterBoolean(self.REFRESH, "Actualiser la liste depuis GitHub", defaultValue=False)
         )
         self.addOutput(QgsProcessingOutputNumber(self.OUT_COUNT, "Nombre de référentiels"))
+        self.addOutput(
+            QgsProcessingOutputString(self.OUT_GPU_NAMES, "Modèles d'urbanisme actualisés (JSON)")
+        )
 
     def processAlgorithm(self, parameters, context, feedback):
         out_csv = self.parameterAsFileOutput(parameters, self.OUT_CSV, context)
@@ -68,4 +75,4 @@ class FetchReferentielsCatalogAlgorithm(QgsProcessingAlgorithm):
         referentiels = [r for r in builtin_referentiels(names) if not family or r.famille.lower() == family]
         count = write_csv(out_csv, referentiels)
         feedback.pushInfo(f"{count} référentiel(s) écrit(s) dans {out_csv}")
-        return {self.OUT_CSV: out_csv, self.OUT_COUNT: float(count)}
+        return {self.OUT_CSV: out_csv, self.OUT_COUNT: float(count), self.OUT_GPU_NAMES: json.dumps(names or [])}

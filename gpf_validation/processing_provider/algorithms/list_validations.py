@@ -7,6 +7,7 @@ import json
 
 from qgis.core import (
     QgsProcessingException,
+    QgsProcessingOutputBoolean,
     QgsProcessingOutputString,
     QgsProcessingParameterBoolean,
     QgsProcessingParameterEnum,
@@ -28,6 +29,7 @@ class ListValidationsAlgorithm(GpfAlgorithmBase):
     INCLUDE_DETAILS = "INCLUDE_DETAILS"
     EXPORT_CSV = "EXPORT_CSV"
     OUT_LIST_JSON = "OUT_LIST_JSON"
+    OUT_HAS_NEXT = "OUT_HAS_NEXT"
 
     _STATUS_OPTIONS = ("(tous)",) + VALIDATION_STATUSES
 
@@ -64,10 +66,11 @@ class ListValidationsAlgorithm(GpfAlgorithmBase):
         )
         self.addParameter(QgsProcessingParameterBoolean(self.INCLUDE_DETAILS, "Inclure les détails", defaultValue=False))
         self.addParameter(
-            QgsProcessingParameterFileDestination(self.EXPORT_CSV, "Exporter en CSV (optionnel)", "validations.csv", optional=True)
+            QgsProcessingParameterFileDestination(self.EXPORT_CSV, "Exporter en CSV (optionnel)", "CSV (*.csv)", optional=True)
         )
         self.add_auth_config_parameter()
         self.addOutput(QgsProcessingOutputString(self.OUT_LIST_JSON, "Résultat (JSON)"))
+        self.addOutput(QgsProcessingOutputBoolean(self.OUT_HAS_NEXT, "Il existe une page suivante"))
 
     def processAlgorithm(self, parameters, context, feedback):
         client = self.build_client(parameters, context)
@@ -143,4 +146,7 @@ class ListValidationsAlgorithm(GpfAlgorithmBase):
             for summary in summaries
         ]
 
-        return {self.OUT_LIST_JSON: json.dumps(payload, ensure_ascii=False, indent=2)}
+        return {
+            self.OUT_LIST_JSON: json.dumps(payload, ensure_ascii=False, indent=2),
+            self.OUT_HAS_NEXT: page.has_next,
+        }

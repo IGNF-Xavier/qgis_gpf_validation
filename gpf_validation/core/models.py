@@ -108,6 +108,18 @@ class ValidationSummary:
     #: l'absence de messages ne signifie alors pas l'absence d'erreurs.
     issues_readable: bool = True
 
+    @classmethod
+    def from_dict(cls, data: dict) -> ValidationSummary:
+        """Relit la sortie `OUT_JSON` de `geopf_get_validation` (`dataclasses.asdict`)."""
+        issues = [ValidationIssue(**issue) for issue in data.get("issues") or []]
+        return cls(**{**data, "issues": issues})
+
+    @classmethod
+    def from_listing(cls, item: dict) -> ValidationSummary:
+        """Relit une entrée de la sortie `OUT_LIST_JSON` de `geopf_list_validations`."""
+        arguments = {key: item.get(key) for key in ("model", "srs", "normalize", "max-errors", "plugins", "encoding")}
+        return cls.from_json({**item, "arguments": arguments})
+
     @property
     def status_code(self) -> str:
         return (self.status or "").upper()

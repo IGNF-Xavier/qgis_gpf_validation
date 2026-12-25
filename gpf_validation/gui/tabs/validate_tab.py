@@ -1,8 +1,6 @@
 """Onglet « Validation » : sélection de la source, du référentiel, et envoi.
 
-Point de vigilance threading : `QgsVectorFileWriter` appliqué à une couche
-**du projet**, partagée avec le thread GUI, doit s'exécuter sur le thread GUI.
-Un fichier local est au contraire préparé dans la tâche d'arrière-plan.
+Chaque élément coché est envoyé par l'un des trois algorithmes Processing d'envoi.
 """
 
 from __future__ import annotations
@@ -35,7 +33,6 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from ...core.api_client import ValidationApiClient
 from ...core.constants import (
     DEFAULT_ENCODING,
     DEFAULT_MAX_ERRORS,
@@ -44,12 +41,12 @@ from ...core.constants import (
     EXPORT_FORMATS,
     MAX_RETENTION_DAYS,
 )
-from ...core.exceptions import GpfValidationError
-from ...core.export import cleanup_temp_zip, layer_to_zip, prepare_archive
+from ...core.files import is_archive
 from ...core.models import Referentiel
 from ...core.settings import PluginSettings
 from ...core.urls import parse_plugins_field
-from ..tasks import run_in_background
+from ...processing_provider.algorithms.base import NO_PLUGIN
+from ..tasks import run_algorithm
 
 _USER_ROLE = Qt.ItemDataRole.UserRole
 
@@ -342,46 +339,40 @@ class ValidateTab(QWidget):
         self.status_label.setText(f"Envoi : {label}")
         self.progress_bar.setValue(0)
 
-        prepared = None
+        settings = self._settings
+        parameters = {
+            "MODEL_SOURCE": 1,  # « modèle saisi » : l'URL choisie dans la liste
+            "MODEL_URL": settings["model_url"],
+            "SRS": settings["srs"],
+            "RETENTION": settings["retention"],
+            "MAX_ERRORS": settings["max_errors"],
+            "NORMALIZE": settings["normalize"],
+            "ENCODING": settings["encoding"],
+            "PLUGINS": settings["plugins"] or NO_PLUGIN,
+            "EXTRA": json.dumps(settings["extra"]) if settings["extra"] else "",
+            "AUTH_CONFIG": settings["authcfg"],
+        }
+        format_index = list(EXPORT_FORMATS).index(settings["format"])
         if kind == "layer":
-            try:
-                prepared = layer_to_zip(layer, self._settings["format"])
-            except GpfValidationError as exc:
-                self._job_failed(label, exc)
-                return
+            name = "geopf_upload_validate_from_layer"
+            parameters.update({"LAYER": value, "FORMAT": format_index})
+        elif is_archive(value):
+            name = "geopf_upload_validate_from_zip"
+            parameters["ZIP_FILE"] = value
+        else:
+            name = "geopf_upload_validate_from_vectorfile"
+            parameters.update({"VECTOR_FILE": value, "FORMAT": format_index})
 
-        settings = dict(self._settings)
-
-        def work(is_canceled, set_progress):
-            archive = prepared or prepare_archive(value, settings["format"])
-            client = ValidationApiClient(api_base=settings["api_base"], authcfg=settings["authcfg"])
-            try:
-                return client.upload_and_start(
-                    archive_path=archive,
-                    model_url=settings["model_url"],
-                    retention_days=settings["retention"],
-                    srs=settings["srs"],
-                    max_errors=settings["max_errors"],
-                    normalize=settings["normalize"],
-                    encoding=settings["encoding"],
-                    plugins=settings["plugins"],
-                    extra=settings["extra"],
-                    progress_cb=lambda sent, total: set_progress(sent * 100.0 / total if total > 0 else 0.0),
-                    is_canceled_cb=is_canceled,
-                )
-            finally:
-                cleanup_temp_zip(archive)
-
-        def on_success(result):
+        def on_success(results, _feedback):
             self._done += 1
             self.progress_bar.setValue(100)
-            self._log(f"✓ {label} : validation lancée (validationID={result.validation_id})")
+            self._log(f"✓ {label} : validation lancée (validationID={results['OUT_VALIDATION_ID']})")
             self._run_next_job()
 
-        run_in_background(
-            f"Envoi vers la Géoplateforme : {label}",
-            work,
+        run_algorithm(
+            name,
+            parameters,
             on_success,
-            lambda exc: self._job_failed(label, exc),
+            lambda message, _feedback: self._job_failed(label, message),
             on_progress=lambda p: self.progress_bar.setValue(int(p)),
         )

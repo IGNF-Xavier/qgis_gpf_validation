@@ -14,7 +14,7 @@ grâce à [l'API Validation de la Géoplateforme](https://cartes.gouv.fr/aide/fr
 - **Suivre** vos validations : statut, messages d'erreur, logs.
 - **Récupérer** le rapport CSV, la source et la donnée normalisée.
 - **Annuler** une validation en cours, ou **supprimer** une validation.
-- **Automatiser** avec des algorithmes Processing (modeleur, scripts).
+- **Automatiser** avec des [modèles prêts à l'emploi](modeles.md) et des algorithmes Processing.
 
 ## Démarrer en quatre étapes
 

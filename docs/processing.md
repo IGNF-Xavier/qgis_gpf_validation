@@ -1,6 +1,9 @@
 # Processing et scripts
 
 Tous les traitements sont dans la boîte à outils, fournisseur « Géoplateforme – Validation ».
+La fenêtre du plugin les utilise aussi : un bouton lance le même algorithme que la boîte à outils.
+
+Pour un enchaînement tout prêt, voir les [modèles](modeles.md).
 
 | Algorithme (`gpf_validation:…`) | Rôle |
 | --- | --- |
@@ -18,10 +21,13 @@ Tous les traitements sont dans la boîte à outils, fournisseur « Géoplateform
 L'envoi d'une couche ou d'un fichier vecteur a un paramètre **Format d'envoi** (`FORMAT`) :
 `0` GML, `1` GeoPackage, `2` Shapefile.
 
+Le paramètre **Plugins** laissé vide active `CNIG` pour les modèles CNIG d'urbanisme ; la valeur
+`aucun` n'en active aucun.
+
 Le paramètre d'authentification peut rester vide : la
 [connexion du plugin](authentification.md) est alors utilisée.
 
-## Dans le modeleur
+## Dans vos propres modèles
 
 Enchaînez **envoi** → **consultation** (« Attendre la fin ») → **téléchargement**, en reliant la
 sortie `validationID`. La consultation fournit le nombre d'erreurs, utilisable comme condition ; il vaut `-1` quand le
@@ -44,7 +50,7 @@ envoi = processing.run("gpf_validation:geopf_upload_validate_from_zip", {
 etat = processing.run("gpf_validation:geopf_get_validation", {
     "VALIDATION_ID": envoi["OUT_VALIDATION_ID"],
     "WAIT": True,
-    "TIMEOUT": 900,
+    "TIMEOUT": 1800,
 })
 
 print(etat["OUT_STATUS"], int(etat["OUT_ERROR_COUNT"]), "erreur(s)")

@@ -35,7 +35,7 @@ class DownloadValidationLogsAlgorithm(GpfAlgorithmBase):
 
     def initAlgorithm(self, config=None):
         self.add_validation_id_parameter()
-        self.addParameter(QgsProcessingParameterFileDestination(self.SAVE_LOGS_FILE, "Enregistrer les logs sous", "logs.txt"))
+        self.addParameter(QgsProcessingParameterFileDestination(self.SAVE_LOGS_FILE, "Enregistrer les logs sous", "Texte (*.txt)"))
         self.add_auth_config_parameter()
         self.addOutput(QgsProcessingOutputString(self.OUT_LOGS_PATH, "Chemin du fichier de logs"))
         self.addOutput(QgsProcessingOutputNumber(self.OUT_LINE_COUNT, "Nombre de lignes"))
@@ -54,4 +54,4 @@ class DownloadValidationLogsAlgorithm(GpfAlgorithmBase):
             handle.write("\n".join(lines))
         feedback.pushInfo(f"{len(lines)} ligne(s) de log enregistrée(s) : {out_path}")
 
-        return {self.OUT_LOGS_PATH: out_path, self.OUT_LINE_COUNT: float(len(lines))}
+        return {self.OUT_LOGS_PATH: out_path, self.SAVE_LOGS_FILE: out_path, self.OUT_LINE_COUNT: float(len(lines))}

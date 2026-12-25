@@ -1,5 +1,8 @@
 """Tests des structures de données pures."""
 
+import json
+from dataclasses import asdict
+
 from gpf_validation.core.models import Referentiel, ValidationSummary, format_date
 
 
@@ -48,6 +51,24 @@ def test_malformed_results_are_not_read_as_no_error():
     summary = ValidationSummary.from_json({"status": "success", "results": {"array": True, "node_type": "ARRAY"}})
     assert summary.issues == [] and not summary.issues_readable
     assert ValidationSummary.from_json({"status": "success", "results": []}).issues_readable
+
+
+def test_summary_read_back_from_processing_outputs():
+    """La fenêtre relit les sorties JSON des algorithmes : rien ne doit se perdre."""
+    detail = ValidationSummary.from_json(
+        {
+            "validationID": "abc",
+            "status": "success",
+            "finished": "2026-12-23T10:01:00Z",
+            "arguments": {"normalize": True, "srs": "EPSG:2154"},
+            "results": [{"code": "X", "level": "ERROR", "fileModel": "ZONE_URBA", "featureId": "3"}],
+        }
+    )
+    assert ValidationSummary.from_dict(json.loads(json.dumps(asdict(detail)))) == detail
+
+    item = {"validationID": "abc", "status": "progress", "dataset_name": "a.zip", "normalize": False, "max-errors": 30}
+    summary = ValidationSummary.from_listing(item)
+    assert (summary.validation_id, summary.normalize, summary.max_errors, summary.can_abort) == ("abc", False, 30, True)
 
 
 def test_format_date():

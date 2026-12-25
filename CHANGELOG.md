@@ -3,6 +3,23 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Le format suit approximativement [Keep a Changelog](https://keepachangelog.com/fr/).
 
+## [1.2.0] - 2026-12-25
+
+### Ajouté
+- Trois modèles Processing, chargés avec le plugin et fournis en `.model3` : `valider_archive`,
+  `valider_couche`, `valider_fichier`. Envoi, attente, journal, rapport et donnée normalisée ;
+  arrêt si le traitement échoue ou dépasse le délai, avertissement s'il y a des erreurs.
+- Valeur `aucun` du paramètre `PLUGINS` pour n'en activer aucun.
+- Sortie « page suivante » de la liste, et noms des modèles actualisés du catalogue.
+
+### Modifié
+- La fenêtre passe par les algorithmes Processing : un bouton exécute le même traitement que la
+  boîte à outils et les modèles.
+- Attente maximale par défaut de la consultation : 1800 s au lieu de 600.
+
+### Corrigé
+- Les fichiers temporaires proposés par Processing ont la bonne extension (CSV, ZIP, TXT).
+
 ## [1.1.0] - 2026-12-23
 
 Mise à jour pour l'API Validation actuelle.

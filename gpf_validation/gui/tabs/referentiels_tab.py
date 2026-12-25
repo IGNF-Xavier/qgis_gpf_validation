@@ -8,6 +8,9 @@ jour des modèles d'urbanisme publiés par IGNF (voir
 
 from __future__ import annotations
 
+import json
+
+from qgis.core import QgsProcessing
 from qgis.PyQt.QtCore import QUrl, pyqtSignal
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (
@@ -29,9 +32,9 @@ from qgis.PyQt.QtWidgets import (
 
 from ...core.constants import GPU_MODELS_BROWSER_URL
 from ...core.models import Referentiel
-from ...core.referentiel_catalog import builtin_referentiels, fetch_gpu_model_names, normalize_model_url
+from ...core.referentiel_catalog import builtin_referentiels, normalize_model_url
 from ...core.settings import PluginSettings
-from ..tasks import run_in_background
+from ..tasks import run_algorithm
 
 _COLUMNS = ("Nom", "Titre", "Famille", "Source", "Plugins", "URL")
 _URL_COLUMN = 5
@@ -150,20 +153,22 @@ class ReferentielsTab(QWidget):
         self.refresh_btn.setEnabled(False)
         self.status_label.setText("Téléchargement de la liste des modèles…")
 
-        def work(is_canceled, set_progress):
-            return fetch_gpu_model_names()
-
-        def on_success(names):
+        def on_success(results, _feedback):
             self.refresh_btn.setEnabled(True)
-            self._gpu_names = names
+            self._gpu_names = json.loads(results["OUT_GPU_NAMES"])
             self._reload()
-            self.status_label.setText(f"Liste actualisée : {len(names)} modèle(s) d'urbanisme.")
+            self.status_label.setText(f"Liste actualisée : {len(self._gpu_names)} modèle(s) d'urbanisme.")
 
-        def on_error(exc):
+        def on_error(message, _feedback):
             self.refresh_btn.setEnabled(True)
-            self.status_label.setText(f"Échec de l'actualisation : {exc}")
+            self.status_label.setText(f"Échec de l'actualisation : {message}")
 
-        run_in_background("Liste des modèles de validation", work, on_success, on_error)
+        run_algorithm(
+            "geopf_fetch_referentiels_catalog",
+            {"REFRESH": True, "OUT_CSV": QgsProcessing.TEMPORARY_OUTPUT},
+            on_success,
+            on_error,
+        )
 
     def _add_entry(self) -> None:
         dialog = AddReferentielDialog(self)

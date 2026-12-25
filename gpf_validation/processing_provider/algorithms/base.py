@@ -37,6 +37,8 @@ from ...core.urls import parse_plugins_field
 
 GROUP_VALIDATOR = "Géoplateforme – Validateur"
 GROUP_ID_VALIDATOR = "geopf_validator"
+#: Valeur de PLUGINS qui demande de n'en activer aucun.
+NO_PLUGIN = "aucun"
 
 
 class GpfAlgorithmBase(QgsProcessingAlgorithm):
@@ -134,7 +136,7 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
         )
         self.addParameter(
             QgsProcessingParameterString(
-                self.PLUGINS, "Plugins (vide : CNIG pour les modèles CNIG d'urbanisme)", defaultValue="", optional=True
+                self.PLUGINS, "Plugins (vide : CNIG pour les modèles CNIG d'urbanisme ; « aucun » : aucun)", defaultValue="", optional=True
             )
         )
         self.addParameter(QgsProcessingParameterString(self.ENCODING, "Encodage", defaultValue=DEFAULT_ENCODING))
@@ -177,22 +179,22 @@ class UploadValidateAlgorithmBase(GpfAlgorithmBase):
         return url, default_plugins(url.rstrip("/").split("/")[-2]) if is_gpu else ""
 
     def processAlgorithm(self, parameters, context, feedback):
-        client = self.build_client(parameters, context)
-        model_url, model_plugins = self._model(parameters, context)
-        plugins = parse_plugins_field(self.parameterAsString(parameters, self.PLUGINS, context) or model_plugins)
-
-        extra_raw = self.parameterAsString(parameters, self.EXTRA, context).strip()
-        try:
-            extra = json.loads(extra_raw) if extra_raw else {}
-        except ValueError as exc:
-            raise QgsProcessingException(f"Champ « extra » : JSON invalide ({exc}).") from exc
-
         def _on_progress(sent: int, total: int) -> None:
             if total > 0:
                 feedback.setProgress(int(max(0, min(100, sent * 100 / total))))
 
         zip_path = ""
         try:
+            client = self.build_client(parameters, context)
+            model_url, model_plugins = self._model(parameters, context)
+            wanted = self.parameterAsString(parameters, self.PLUGINS, context).strip()
+            plugins = [] if wanted.lower() == NO_PLUGIN else parse_plugins_field(wanted or model_plugins)
+            extra_raw = self.parameterAsString(parameters, self.EXTRA, context).strip()
+            try:
+                extra = json.loads(extra_raw) if extra_raw else {}
+            except ValueError as exc:
+                raise QgsProcessingException(f"Champ « extra » : JSON invalide ({exc}).") from exc
+
             zip_path = self._resolve_zip_path(parameters, context, feedback)
             result = client.upload_and_start(
                 archive_path=zip_path,
