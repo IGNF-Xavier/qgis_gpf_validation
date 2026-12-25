@@ -2,34 +2,38 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://ignf-xavier.github.io/qgis_gpf_validation/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://ignf-xavier.github.io/qgis_gpf_validation/authentification/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://ignf-xavier.github.io/qgis_gpf_validation/depannage/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://ignf-xavier.github.io/qgis_gpf_validation/installation/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://ignf-xavier.github.io/qgis_gpf_validation/modeles/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://ignf-xavier.github.io/qgis_gpf_validation/processing/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://ignf-xavier.github.io/qgis_gpf_validation/referentiels/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://ignf-xavier.github.io/qgis_gpf_validation/resultats/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://ignf-xavier.github.io/qgis_gpf_validation/tutoriel/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
 </urlset>
